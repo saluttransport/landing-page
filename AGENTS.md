@@ -72,10 +72,11 @@ Plain static site. No framework, no bundler, no `package.json`, no build step
   (this already caused a bug in the registration header).
 
 ### School list (keep in sync!)
-The list of covered schools lives in **three places**. Change all three together:
+The list of covered schools lives in **four places**. Change all four together:
 1. `index.html`: `.schoolCard` buttons (school locator + map)
 2. `pendaftaran.html`: `<option>`s in both school `<select>`s of the child card (`sekolah-1` and the second session's `sekolahB-1`)
 3. `netlify/functions/registration.ts`: the `SCHOOLS` set (server rejects unknown schools)
+4. `index.html`: `#stSchool` options in the Semak slot form (values match the WhatsApp Flow; `data-card` holds the card name when it differs)
 
 ### Registration function & data
 - The form collects children's and parents' personal data (names, phone numbers, IC numbers).
