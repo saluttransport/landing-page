@@ -117,12 +117,12 @@ function validateChild(input: Input, n: number) {
   const tripType = requireValue(text(input.pilihanPerjalanan, 30).toUpperCase(), field("pilihanPerjalanan"));
   if (!["PERGI", "BALIK", "PERGI DAN BALIK"].includes(tripType)) throw new Error(`INVALID:${field("pilihanPerjalanan")}`);
 
-  const pickupPoint = text(input.pickupPoint, 30);
-  const dropoffPoint = text(input.dropOff, 30);
-  const pergiPickupPoint = text(input.pickupPoint1, 30);
-  const pergiDropoffPoint = text(input.dropOff1, 30);
-  const balikPickupPoint = text(input.pickupPoint2, 30);
-  const balikDropoffPoint = text(input.dropOff2, 30);
+  const pickupPoint = text(input.pickupPoint, 60);
+  const dropoffPoint = text(input.dropOff, 60);
+  const pergiPickupPoint = text(input.pickupPoint1, 60);
+  const pergiDropoffPoint = text(input.dropOff1, 60);
+  const balikPickupPoint = text(input.pickupPoint2, 60);
+  const balikDropoffPoint = text(input.dropOff2, 60);
   const routeValues = tripType === "PERGI DAN BALIK"
     ? [pergiPickupPoint, pergiDropoffPoint, balikPickupPoint, balikDropoffPoint]
     : [pickupPoint, dropoffPoint];
