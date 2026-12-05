@@ -307,12 +307,14 @@
     </div>
     <form class="st-form" id="stSlotForm">
       <div class="st-form-head"><span><svg class="st-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg></span><div><h3>Semak laluan &amp; tambang</h3><p>Isi ringkas, terus ke WhatsApp.</p></div></div>
+      <p class="st-form-existing"><span>Pelanggan sedia ada nak daftar 2027?</span> <a href="pendaftaran.html">Daftar di sini</a></p>
       <div class="st-form-row">
         <label for="stName">Nama ibu bapa / penjaga *<input id="stName" name="name" required autocomplete="name" placeholder="Nama anda"></label>
         <label for="stPhone">No. telefon *<input id="stPhone" name="phone" required type="tel" autocomplete="tel" inputmode="tel" pattern="[+0-9\s\-]{9,18}" title="Masukkan nombor telefon yang sah" placeholder="Contoh: 012-345 6789"></label>
       </div>
       <div class="st-form-row">
-        <label for="stSchool">Sekolah anak *<input id="stSchool" name="school" required placeholder="Nama sekolah"></label>
+        <label for="stSchool">Nama sekolah *<select id="stSchool" name="school" required><option value="" disabled selected>Pilih sekolah</option><option value="SK Jalan 2" data-card="SK Bandar Baru Bangi Jalan 2">SK Bandar Baru Bangi (Jalan 2)</option><option value="SMK Jalan 2" data-card="SMK Bandar Baru Bangi">SMK Bandar Baru Bangi (Jalan 2)</option><option value="SK Jalan 3" data-card="SK Jalan Tiga">SK Jalan Tiga</option><option value="SMK Jalan 3" data-card="SMK Jalan Tiga">SMK Jalan Tiga</option><option value="SK Jalan 4" data-card="SK Jalan Empat">SK Jalan Empat</option><option value="SMK Jalan 4" data-card="SMK Jalan Empat">SMK Jalan Empat</option><option value="ABIM Sg Ramal">SERI / SEMI ABIM Sg Ramal</option><option value="KAFA Integrasi Jubli Perak">KAFA Integrasi Jubli Perak</option><option value="Sri Ummah Al Ikhlas">Sri Ummah Al Ikhlas</option><option value="Sri Ummah Bangi Perdana">Sri Ummah Bangi Perdana</option><option value="Sri Ummah Al Kauthar">Sri Ummah Al Kauthar</option><option value="Sri Ummah Aflah">Sri Ummah Aflah</option><option value="Sri Ummah Al Madani">Sri Ummah Al Madani</option><option value="SRI Tahfiz Ummah Bangi 3 (Surau Abd Rahman Auf)">SRI Tahfiz Ummah Bangi 3 (Surau Abd Rahman Auf)</option><option value="PASTI As-Shafie">PASTI As-Shafie</option><option value="SRI Wardah Addin (HQ)">SRI Wardah Addin (HQ)</option><option value="SRI Wardah Addin (Cawangan)">SRI Wardah Addin (Cawangan)</option><option value="Tadika AlWafiqah">Tadika AlWafiqah</option><option value="Tadika Little Caliphs Seksyen 3">Tadika Little Caliphs Seksyen 3</option><option>Lain-lain</option></select></label>
+        <label for="stSchoolOther" id="stSchoolOtherRow" hidden>Nama sekolah lain *<input id="stSchoolOther" name="schoolOther" disabled maxlength="80" placeholder="Contoh: SK Seksyen 9"></label>
         <label for="stArea">Kawasan rumah *<input id="stArea" name="area" required placeholder="Contoh: Seksyen 4, Bangi"></label>
       </div>
       <div class="st-form-row">

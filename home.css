@@ -275,6 +275,11 @@ html[data-theme="dark"] .st-accordion summary span{border-color:#5a7680}
 .st-form-head h3{margin:0 0 2px;font-size:1.16rem}
 .st-form-head p{margin:0;color:var(--st-muted);font-size:.77rem}
 .st-form-row{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.st-form label[hidden]{display:none!important}
+#stSchoolOtherRow{grid-column:1/-1;order:1}
+.st-form-existing{margin:-8px 0 20px;padding:11px 14px;color:var(--st-ink);background:#fdf3d3;border-radius:10px;font-size:.8rem;line-height:1.5}
+.st-form-existing a{display:inline-block;color:inherit;font-weight:800;text-decoration:underline}
+html[data-theme="dark"] .st-form-existing{background:#102b39}
 .st-form label{display:block;margin-bottom:16px;font-size:.75rem;font-weight:800;color:inherit}
 /* The legacy stylesheets style every select and textarea with !important, so these rules restate the prototype field look with the same weight. */
 .st-form input,.st-form select,.st-form textarea{display:block!important;width:100%!important;margin-top:7px!important;padding:12px 13px!important;color:var(--st-ink)!important;background-color:#fff!important;border:1px solid #d6e1e1!important;border-radius:7px!important;outline:none!important;box-shadow:none!important;font:800 .87rem/1.65 'Open Sans',Arial,sans-serif!important}
@@ -374,6 +379,7 @@ html[data-theme="dark"] .st-form select:invalid{color:var(--st-ink)!important}
   .st-contact-grid{gap:32px}
   .st-form{padding:24px 18px}
   .st-form-row{grid-template-columns:1fr;gap:0}
+  #stSchoolOtherRow{order:0}
   /* 16px stops iPhone Safari zooming into the form fields. */
   .st-form input,.st-form select,.st-form textarea,.st-search input{font-size:16px!important}
   .st-form textarea{line-height:1.43!important}

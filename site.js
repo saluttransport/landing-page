@@ -1299,12 +1299,31 @@
   }
   oldSlotHash();
   window.addEventListener('hashchange', oldSlotHash);
+  // School list: the same schools as the WhatsApp Flow. "Lain-lain" opens a box to type the school's name.
+  function syncOtherSchool(){
+    var row = document.getElementById('stSchoolOtherRow'), input = document.getElementById('stSchoolOther');
+    if (!row || !input) return;
+    var other = stForm.elements.school.value === 'Lain-lain';
+    row.hidden = !other;
+    input.disabled = !other;
+    input.required = other;
+  }
+  if (stForm) {
+    stForm.elements.school.addEventListener('change', syncOtherSchool);
+    syncOtherSchool();
+  }
   function goToSlotForm(values){
     if (!stForm) return;
     Object.keys(values || {}).forEach(function(name){
       var field = stForm.elements[name];
-      if (field) field.value = values[name];
+      if (!field) return;
+      field.value = values[name];
+      // The school cards on the page use the long names; an option that differs keeps its card name in data-card.
+      if (name === 'school' && field.options) Array.prototype.forEach.call(field.options, function(option){
+        if (option.getAttribute('data-card') === values[name]) option.selected = true;
+      });
     });
+    syncOtherSchool();
     var section = document.getElementById('semakslot');
     if (section) section.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block: 'start'});
     var firstEmpty = Array.prototype.slice.call(stForm.querySelectorAll('input[required], select[required]')).filter(function(field){ return !field.value; })[0];
@@ -1393,6 +1412,12 @@
   if (stForm) stForm.addEventListener('submit', function(event){
     event.preventDefault();
     var field = function(name){ return (stForm.elements[name].value || '').trim(); };
+    var school = field('school');
+    if (school === 'Lain-lain' && stForm.elements.schoolOther) {
+      // Spaces alone pass "required": ask again instead of sending an empty school.
+      if (!field('schoolOther')) { stForm.elements.schoolOther.value = ''; stForm.reportValidity(); return; }
+      school = field('schoolOther');
+    }
     // Two short groups: the child's route (what the owner needs to check a slot), then who is asking. One emoji only
     // (owner, 2026-10-13: an emoji on every line looked untidy). *…* is bold in WhatsApp.
     var lines = [
@@ -1400,7 +1425,7 @@
       'Saya ingin semak slot dan tambang van sekolah.',
       '',
       '*Maklumat anak*',
-      'Sekolah: ' + field('school'),
+      'Sekolah: ' + school,
       'Sesi: ' + field('session'),
       'Perjalanan: ' + field('trip'),
       'Umur: ' + field('age'),
