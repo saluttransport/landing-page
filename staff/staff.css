@@ -22,7 +22,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink);
+body { font-family: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink);
   font-size: 16px; line-height: 1.4; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; }
 button, input, textarea { font: inherit; color: inherit; }
 button { -webkit-user-select: none; user-select: none; }
@@ -34,11 +34,11 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 .sf-top { position: sticky; top: 0; z-index: 30; background: var(--navy); color: #fff; padding-top: env(safe-area-inset-top); }
 .sf-bar { display: flex; align-items: center; gap: 10px; height: var(--top-h); max-width: 640px; margin: 0 auto; padding: 0 12px 0 14px; }
 .sf-brandmark { display: inline-flex; align-items: center; gap: 9px; flex: 1; min-width: 0; }
-.sf-brand-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: none; }
+.sf-brand-icon { display: grid; place-items: center; width: 37px; height: 37px; flex: none; }
 .sf-brand-icon img { width: 100%; height: 100%; object-fit: contain; }
-.sf-wordmark { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 74px; line-height: 1; }
+.sf-wordmark { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 72px; line-height: 1; letter-spacing: 0; }
 .sf-wordmark b, .sf-wordmark small { display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
-.sf-wordmark b { color: #ef3340; font: 800 19px/1 Poppins, "Arial Black", Arial, sans-serif; }
+.sf-wordmark b { color: #ef3340; font: 800 18px/1 Poppins, Arial, sans-serif; }
 .sf-wordmark small { color: #86b5ff; font: 700 8px/1.2 "Open Sans", Arial, sans-serif; }
 .sf-staff { margin-left: 2px; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, .12); font-size: 12px; font-weight: 700; }
 .sf-vanchip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--yellow); color: var(--navy); font-size: 13px; font-weight: 800; }
@@ -189,3 +189,8 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 textarea.sf-input { min-height: 140px; resize: vertical; font-size: 16px; background: var(--card); }
 
 .sf-toast { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 18px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 11px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; z-index: 40; max-width: 90vw; background: var(--navy); color: #fff; box-shadow: var(--shadow); }
+
+/* Titles in Poppins like the website headings. */
+.sf-large, .sf-nav h1, .sf-login h1, .sf-trip .sf-time, .sf-profile b, .sf-stat3 b, .sf-empty b { font-family: Poppins, "Open Sans", Arial, sans-serif; }
+.sf-large { font-weight: 700; letter-spacing: -.4px; }
+.sf-trip .sf-time { font-weight: 700; }
