@@ -56,7 +56,7 @@
     help: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14M12 17h.01"/></svg>',
     info: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
   };
-  var BRAND = '<span class="sf-brandmark" aria-label="Salut Transport Staff"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span><span class="sf-staff">Staff</span></span>';
+  var BRAND = '<span class="sf-brandmark" aria-label="Salut Transport Driver"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span><span class="sf-staff">Driver</span></span>';
 
   // ---------- API ----------
   function api(action, data) {
@@ -131,7 +131,7 @@
 
   function renderLogin(err) {
     top.innerHTML = ''; tabs(false);
-    app.innerHTML = '<div class="sf-login card view-in"><div class="sf-loginmark"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="60" height="60"></span><span class="sf-wordmark big" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span></div><h1>Staff</h1>' +
+    app.innerHTML = '<div class="sf-login card view-in"><div class="sf-loginmark"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="60" height="60"></span><span class="sf-wordmark big" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span></div><h1>Driver</h1>' +
       '<div class="sf-muted">Log masuk dengan telefon dan PIN daripada admin.</div><form data-login>' +
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
       '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
