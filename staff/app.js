@@ -157,8 +157,8 @@
       '<div class="sf-pills" style="margin:8px 2px 14px"><span class="sf-pill">Belum ' + (c.all - c.done - c.naik) + '</span><span class="sf-pill ok">Dalam van ' + c.naik + '</span>' +
       '<span class="sf-pill blue">Sampai ' + c.sampai + '</span><span class="sf-pill no">Tak datang ' + c.tak + '</span></div>';
     if (!t.ordered && t.students.length > 1) html += '<div class="sf-muted" style="margin:-4px 4px 10px">Susunan ikut kawasan. Tekan <b>Susun</b> untuk ikut jalan anda.</div>';
-    if (!todo.length) html += '<div class="sf-empty glass">' + I.check + ' Semua pelajar selesai untuk perjalanan ini.</div>';
-    html += '<div class="sf-list glass">' + todo.map(function (s) { return row(t, s); }).join('') + '</div>';
+    if (!todo.length) html += '<div class="sf-empty glass"><span class="sf-done-ic">' + I.check + '</span><b>Semua pelajar selesai</b><div class="sf-muted">Tekan "Selesai" di bawah untuk lihat atau batal tanda.</div></div>';
+    if (todo.length) html += '<div class="sf-list glass">' + todo.map(function (s) { return row(t, s); }).join('') + '</div>';
     if (done.length) {
       html += '<button class="sf-donehead press" data-showdone>' + (state.showDone ? I.up : I.down) + 'Selesai (' + done.length + ')</button>';
       if (state.showDone) html += '<div class="sf-list glass">' + done.map(function (s) { return row(t, s); }).join('') + '</div>';

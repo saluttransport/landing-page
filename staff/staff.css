@@ -174,3 +174,7 @@ textarea.sf-input { min-height: 130px; resize: vertical; font-size: 16px; }
 .sf-detail .sf-acts { grid-template-columns: 1fr; margin-top: 10px; }
 .sf-donehead { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: var(--muted); font-weight: 700; font-size: 14px; padding: 6px 6px 10px; cursor: pointer; }
 .sf-donehead svg { width: 18px; height: 18px; }
+.sf-empty { margin: 0 0 12px; }
+.sf-done-ic { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 8px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); }
+.sf-done-ic svg { width: 24px; height: 24px; }
+.sf-empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 2px; }
