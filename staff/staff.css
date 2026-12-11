@@ -194,3 +194,32 @@ textarea.sf-input { min-height: 140px; resize: vertical; font-size: 16px; backgr
 .sf-large, .sf-nav h1, .sf-login h1, .sf-trip .sf-time, .sf-profile b, .sf-stat3 b, .sf-empty b { font-family: Poppins, "Open Sans", Arial, sans-serif; }
 .sf-large { font-weight: 700; letter-spacing: -.4px; }
 .sf-trip .sf-time { font-weight: 700; }
+
+/* v1.1 (owner 11 Dec 2026): undo, navigation, end of trip + "budak masih dalam van", sync status, next trip */
+.sf-toast { display: flex; align-items: center; gap: 12px; }
+.sf-undo { border: 0; background: var(--yellow); color: var(--navy); font-weight: 800; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 13.5px; }
+.sf-sync { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; }
+.sf-sync svg { width: 14px; height: 14px; }
+.sf-sync.ok { color: var(--ok); } .sf-sync.wait { color: #b7791f; }
+.sf-pill.next { background: var(--navy); color: #fff; }
+@media (prefers-color-scheme: dark) { .sf-pill.next { background: var(--yellow); color: var(--navy); } }
+.sf-trip.is-next { box-shadow: var(--shadow), inset 0 0 0 2px var(--navy); }
+@media (prefers-color-scheme: dark) { .sf-trip.is-next { box-shadow: var(--shadow), inset 0 0 0 2px var(--yellow); } }
+.sf-contact a.nav svg { color: var(--teal); }
+.sf-finish { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; border: 0; border-radius: 14px; padding: 15px; margin: 4px 0 12px; font-weight: 700; font-size: 16px; cursor: pointer; background: var(--navy); color: #fff; }
+@media (prefers-color-scheme: dark) { .sf-finish { background: var(--yellow); color: var(--navy); } }
+.sf-finished { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 4px 0 12px; }
+.sf-finished .sf-done-ic { margin: 0; width: 40px; height: 40px; flex: none; }
+.sf-finished .k { flex: 1; min-width: 0; }
+.sf-sheet-wrap { position: fixed; inset: 0; z-index: 50; background: rgba(8, 19, 27, .45); display: flex; align-items: flex-end; justify-content: center; animation: sfFade .2s ease both; }
+@keyframes sfFade { from { opacity: 0; } to { opacity: 1; } }
+.sf-sheet { width: 100%; max-width: 560px; max-height: 85vh; overflow: auto; background: var(--bg); border-radius: 22px 22px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); animation: sfUp .28s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes sfUp { from { transform: translateY(40px); opacity: .6; } to { transform: none; opacity: 1; } }
+.sf-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--chip); margin: 0 auto 12px; }
+.sf-sheet h2 { font-family: Poppins, "Open Sans", Arial, sans-serif; font-size: 20px; margin: 0 0 8px; }
+.sf-alert { display: flex; gap: 10px; align-items: flex-start; background: var(--no-soft); color: var(--no); border-radius: 14px; padding: 12px; font-size: 14.5px; font-weight: 600; }
+.sf-alert svg { width: 22px; height: 22px; flex: none; }
+.sf-sheet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.sf-sbtn { border: 0; border-radius: 14px; padding: 15px 8px; font-weight: 700; font-size: 16px; cursor: pointer; }
+.sf-sbtn.main { background: var(--yellow); color: var(--navy); } .sf-sbtn.sec { background: var(--chip); color: var(--ink); }
+.sf-sbtn.danger { background: var(--no-soft); color: var(--no); }
