@@ -4,21 +4,47 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_QUEUE = 'salutStaff.queue';
-  var app = document.getElementById('app'), toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
-  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), trip: '', sorting: null, busy: false };
+  var app = document.getElementById('app'), toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]'), chipEl = document.querySelector('[data-vanchip]');
+  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), trip: '', sorting: null, noting: false };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
 
+  // ---------- small helpers ----------
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function saveJson(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
-  function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 2600); }
-  var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
-  function niceDate(iso) { var p = String(iso || today()).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
-  function niceTime(t) { return String(t || '').replace(' am', ' pagi').replace(' pm', ' ptg'); }
+  function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 2400); }
+  function buzz() { if (navigator.vibrate) navigator.vibrate(12); }
+  var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+  function niceDate(iso) { var p = String(iso || today()).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 14 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
+  function initials(name) { var w = String(name || '?').replace(/\b(bin|binti|bt|b|a\/l|a\/p)\b\.?/gi, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
+  var AV = ['#f59e0b', '#0f8b8d', '#2563eb', '#db2777', '#7c3aed', '#16a34a', '#ea580c', '#0891b2'];
+  function avColor(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AV[h % AV.length]; }
   var ERR = { BAD_LOGIN: 'Nombor telefon atau PIN salah.', LOCKED: 'Terlalu banyak cubaan. Cuba lagi selepas 15 minit atau hubungi admin.',
     AUTH: 'Sila log masuk semula.', NO_TRIP: 'Perjalanan ini sudah berubah. Senarai dimuat semula.', NO_STUDENT: 'Pelajar ini sudah tiada dalam perjalanan ini. Senarai dimuat semula.',
     NOT_CONFIGURED: 'Sistem belum disediakan. Hubungi admin.', NETWORK: 'Tiada sambungan internet.' };
+
+  // Icons drawn for this app (simple strokes).
+  var I = {
+    sun: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3v2M5.6 5.6l1.4 1.4M3 12h2M19 12h2M17 7l1.4-1.4"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M3 19h18"/></svg>',
+    home: '<svg class="ic" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>',
+    pin: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>',
+    flag: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
+    warn: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>',
+    check: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    x: '<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    phone: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+    chat: '<svg class="ic" viewBox="0 0 24 24"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/><path d="M9 10h6M9 13h4"/></svg>',
+    sort: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 4v16M8 4L5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg>',
+    note: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 16h5"/></svg>',
+    back: '<svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    up: '<svg class="ic" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
+    down: '<svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+    refresh: '<svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+    out: '<svg class="ic" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',
+    van: '<svg class="ic" viewBox="0 0 24 24"><path d="M3 16V8a2 2 0 0 1 2-2h10l4 4h2v6h-2"/><path d="M3 16h2M9 16h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>'
+  };
 
   // ---------- API ----------
   function api(action, data) {
@@ -28,7 +54,7 @@
             function () { return { ok: false, error: 'NETWORK' }; });
   }
 
-  // ---------- offline queue: marks, order and notes are kept on the phone until the server has them ----------
+  // ---------- offline queue: marks, order and notes stay on the phone until the server has them ----------
   function queue() { return readJson(KEY_QUEUE) || []; }
   function enqueue(item) { var q = queue(); q.push(item); saveJson(KEY_QUEUE, q); flush(); }
   function flush() {
@@ -45,10 +71,8 @@
   window.addEventListener('online', flush);
 
   // ---------- data ----------
-  function load(silent) {
-    if (!silent) state.busy = true;
+  function load() {
     return api('today', { date: today() }).then(function (res) {
-      state.busy = false;
       if (res.ok) { state.data = res; state.driver = res.driver; saveJson(KEY_DATA, res); saveJson(KEY_DRIVER, res.driver); applyQueue(); }
       else if (res.error === 'AUTH') return logout(true);
       else if (!state.data) toast(ERR[res.error] || 'Tidak dapat memuatkan senarai.');
@@ -56,31 +80,33 @@
       render();
     });
   }
-  // Marks still waiting in the queue are shown as already done.
   function applyQueue() {
-    queue().forEach(function (it) {
-      if (it.action !== 'mark') return; var s = findStudent(it.data.trip, it.data.studentId); if (s) s.status = it.data.status;
-    });
+    queue().forEach(function (it) { if (it.action !== 'mark') return; var s = findStudent(it.data.trip, it.data.studentId); if (s) s.status = it.data.status; });
   }
   function findTrip(key) { return state.data && state.data.trips.filter(function (t) { return t.key === key; })[0]; }
   function findStudent(tripKey, id) { var t = findTrip(tripKey); return t && t.students.filter(function (s) { return s.id === id; })[0]; }
-  function counts(t) { var c = { naik: 0, sampai: 0, tak: 0, all: t.students.length }; t.students.forEach(function (s) { if (s.status === 'Naik') c.naik++; if (s.status === 'Sampai') c.sampai++; if (s.status === 'Tak datang') c.tak++; }); return c; }
+  function counts(t) { var c = { naik: 0, sampai: 0, tak: 0, all: t.students.length }; t.students.forEach(function (s) { if (s.status === 'Naik') c.naik++; if (s.status === 'Sampai') c.sampai++; if (s.status === 'Tak datang') c.tak++; }); c.done = c.sampai + c.tak; return c; }
+  function tripTitle(t) { return (t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time); }
 
   // ---------- views ----------
   function render() {
+    chipEl.innerHTML = state.token && state.driver ? '<span class="sf-chip">' + I.van + esc(state.driver.van) + '</span>' : '';
     if (!state.token) return renderLogin();
     if (!state.data) { app.innerHTML = '<p class="sf-muted">Memuatkan senarai…</p>'; return; }
     if (state.sorting) return renderSort();
+    if (state.noting && findTrip(state.trip)) return renderNote(findTrip(state.trip));
     if (state.trip && findTrip(state.trip)) return renderTrip(findTrip(state.trip));
     state.trip = ''; renderTrips();
   }
 
   function renderLogin(err) {
-    app.innerHTML = '<div class="sf-card"><h1 class="sf-h">Log masuk pemandu</h1><p class="sf-muted">Guna nombor telefon dan PIN 4 digit daripada admin.</p>' +
-      '<form data-login><label class="sf-label" for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required>' +
-      '<label class="sf-label" for="pin">PIN</label><input class="sf-input" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required>' +
-      '<button class="sf-btn sf-yellow" type="submit">Masuk</button>' + (err ? '<p class="sf-error">' + esc(err) + '</p>' : '') +
-      '<p class="sf-muted">Terlupa PIN? Hubungi admin.</p></form></div>';
+    chipEl.innerHTML = '';
+    app.innerHTML = '<div class="sf-login glass fade-in"><div class="sf-logo"><img src="/assets/logo-128.png" alt=""></div><h1>Salut Staff</h1>' +
+      '<div class="sf-muted">Log masuk dengan telefon dan PIN daripada admin.</div><form data-login>' +
+      '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
+      '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
+      '<button class="sf-btn press" type="submit">Masuk</button>' + (err ? '<div class="sf-error">' + esc(err) + '</div>' : '') +
+      '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? Hubungi admin.</p></form></div>';
     app.querySelector('[data-login]').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
@@ -91,77 +117,88 @@
     });
   }
 
+  function ring(c) {
+    var r = 19, len = 2 * Math.PI * r, frac = c.all ? c.done / c.all : 0;
+    return '<div class="sf-ring"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="' + r + '"/><circle class="fg" cx="23" cy="23" r="' + r + '" stroke-dasharray="' + len.toFixed(1) + '" stroke-dashoffset="' + (len * (1 - frac)).toFixed(1) + '"/></svg><span>' + c.done + '/' + c.all + '</span></div>';
+  }
+
   function renderTrips() {
-    var d = state.data, html = '<div class="sf-bar"><div><h1 class="sf-h">Hari ini · Van ' + esc(d.driver.van) + '</h1><div class="sf-muted">' + esc(niceDate(d.date)) + ' · ' + esc(d.driver.name) + '</div></div>' +
-      '<button class="sf-link" data-refresh>↻ Muat semula</button></div>';
-    if (!d.trips.length) html += '<div class="sf-card">Tiada pelajar untuk van ini dalam STUDENT_CONTROL. Hubungi admin jika ini salah.</div>';
+    var d = state.data, hour = new Date().getHours(), hello = hour < 12 ? 'Selamat pagi' : hour < 19 ? 'Selamat petang' : 'Selamat malam';
+    var html = '<div class="fade-in"><div class="sf-head"><div class="sf-sub" style="margin:8px 2px 0">' + esc(niceDate(d.date)) + '</div><button class="sf-link" data-refresh>' + I.refresh + 'Muat semula</button></div>' +
+      '<h1 class="sf-large">' + hello + ', ' + esc((d.driver.name || '').split(' ')[0]) + '</h1><div class="sf-sub">Perjalanan hari ini untuk van ' + esc(d.driver.van) + '</div>';
+    if (!d.trips.length) html += '<div class="sf-empty glass">Tiada pelajar untuk van ini.<br>Hubungi admin jika ini salah.</div>';
     d.trips.forEach(function (t) {
-      var c = counts(t), done = c.sampai + c.tak === c.all && c.all > 0;
-      html += '<button class="sf-trip" data-trip="' + esc(t.key) + '"><b>' + esc(t.leg + ' ' + (t.time ? niceTime(t.time) : '(masa belum ditetapkan)')) + '</b>' +
-        '<span class="sf-muted">' + c.all + ' pelajar' + (t.note ? ' · 📝 ada nota' : '') + '</span><span class="sf-counts">' +
-        (done ? '<span class="sf-pill ok">✓ Selesai</span>' : '') + (c.naik ? '<span class="sf-pill ok">Naik ' + c.naik + '</span>' : '') +
-        (c.sampai ? '<span class="sf-pill blue">Sampai ' + c.sampai + '</span>' : '') + (c.tak ? '<span class="sf-pill no">Tak datang ' + c.tak + '</span>' : '') + '</span></button>';
+      var c = counts(t), done = c.all && c.done === c.all;
+      html += '<button class="sf-trip glass press" data-trip="' + esc(t.key) + '"><span class="sf-icon ' + (t.leg === 'Pergi' ? 'pergi' : 'balik') + '">' + (t.leg === 'Pergi' ? I.sun : I.home) + '</span>' +
+        '<span class="sf-t"><span class="sf-time">' + esc(niceTime(t.time)) + '</span><span class="sf-meta" style="display:block">' + (t.leg === 'Pergi' ? 'Pergi ke sekolah' : 'Balik dari sekolah') + ' · ' + c.all + ' pelajar</span>' +
+        '<span class="sf-pills">' + (done ? '<span class="sf-pill ok">' + I.check + 'Selesai</span>' : '') + (c.naik ? '<span class="sf-pill ok">Naik ' + c.naik + '</span>' : '') +
+        (c.sampai && !done ? '<span class="sf-pill blue">Sampai ' + c.sampai + '</span>' : '') + (c.tak ? '<span class="sf-pill no">Tak datang ' + c.tak + '</span>' : '') +
+        (t.note ? '<span class="sf-pill">' + I.note + 'Nota</span>' : '') + '</span></span>' + ring(c) + '</button>';
     });
-    html += '<button class="sf-link" data-logout>Log keluar</button>';
+    html += '<div style="text-align:center;margin-top:10px"><button class="sf-link" data-logout>' + I.out + 'Log keluar</button></div></div>';
     app.innerHTML = html;
-    app.querySelector('[data-refresh]').onclick = function () { load(); toast('Memuat semula…'); };
+    app.querySelector('[data-refresh]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
     app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Staff?')) logout(); };
-    app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { state.trip = b.getAttribute('data-trip'); render(); window.scrollTo(0, 0); }; });
+    app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { buzz(); state.trip = b.getAttribute('data-trip'); render(); window.scrollTo(0, 0); }; });
   }
 
   function renderTrip(t) {
-    var c = counts(t), html = '<div class="sf-bar"><button class="sf-link" data-back>‹ Senarai</button><button class="sf-link" data-sort>⇅ Susun</button></div>' +
-      '<h1 class="sf-h">' + esc(t.leg + ' ' + (t.time ? niceTime(t.time) : '(masa belum ditetapkan)')) + '</h1>' +
-      '<div class="sf-summary">' + c.all + ' pelajar · Naik ' + (c.naik + c.sampai) + ' · Sampai ' + c.sampai + ' · Tak datang ' + c.tak + '</div>';
-    if (!t.ordered && t.students.length > 1) html += '<p class="sf-muted">Susunan ikut kawasan. Tekan "Susun" untuk ikut jalan anda.</p>';
+    var c = counts(t), pct = c.all ? Math.round(c.done / c.all * 100) : 0;
+    var html = '<div class="fade-in"><div class="sf-head"><button class="sf-link" data-back>' + I.back + 'Perjalanan</button><span class="sf-muted">' + pct + '% selesai</span></div>' +
+      '<h1 class="sf-large" style="font-size:30px">' + esc(tripTitle(t)) + '</h1><div class="sf-progress"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="sf-stats"><div class="sf-stat glass"><b>' + (c.naik + c.sampai) + '</b><span>Naik</span></div><div class="sf-stat glass"><b>' + c.sampai + '</b><span>Sampai</span></div>' +
+      '<div class="sf-stat glass"><b>' + c.tak + '</b><span>Tak datang</span></div><div class="sf-stat glass"><b>' + (c.all - c.done - c.naik) + '</b><span>Belum</span></div></div>';
+    if (!t.ordered && t.students.length > 1) html += '<div class="sf-muted" style="margin:0 4px 12px">Susunan ikut kawasan. Tekan <b>Susun</b> di bawah untuk ikut jalan anda.</div>';
     t.students.forEach(function (s, i) {
       var cls = s.status === 'Tak datang' ? ' is-absent' : (s.status === 'Sampai' ? ' is-done' : '');
-      var place = t.leg === 'Pergi' ? 'Ambil: ' + s.from + ' → ' + s.to : 'Dari ' + s.from + ' → Hantar: ' + s.to;
-      html += '<div class="sf-kid' + cls + '"><div class="sf-name"><span class="sf-num">' + (i + 1) + '</span>' + esc(s.name) + (s.kelas ? ' · ' + esc(s.kelas) : '') +
-        (s.baru ? ' <span class="sf-pill new">Baru</span>' : '') + '</div>' +
-        '<div class="sf-sub">' + esc(place) + '</div>' + (s.address ? '<div class="sf-sub">📍 ' + esc(s.address) + '</div>' : '') +
-        (s.notes ? '<div class="sf-note">⚠️ ' + esc(s.notes) + '</div>' : '') + actions(s) + contact(s) + '</div>';
+      var fromRow = '<div>' + (t.leg === 'Pergi' ? I.pin : I.flag) + '<span><b>' + (t.leg === 'Pergi' ? 'Ambil: ' : 'Dari: ') + '</b>' + esc(s.from) + (t.leg === 'Pergi' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
+      var toRow = '<div>' + (t.leg === 'Pergi' ? I.flag : I.pin) + '<span><b>' + (t.leg === 'Pergi' ? 'Ke: ' : 'Hantar: ') + '</b>' + esc(s.to) + (t.leg === 'Balik' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
+      html += '<div class="sf-kid glass' + cls + '"><div class="sf-kid-top"><div class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '<em>' + (i + 1) + '</em></div>' +
+        '<div style="min-width:0"><div class="sf-name">' + esc(s.name) + (s.baru ? ' <span class="sf-pill new">Baru</span>' : '') + '</div><div class="sf-small">' + esc([s.kelas, s.school].filter(Boolean).join(' · ')) + '</div></div></div>' +
+        '<div class="sf-route">' + fromRow + toRow + '</div>' +
+        (s.notes ? '<div class="sf-note">' + I.warn + '<span>' + esc(s.notes) + '</span></div>' : '') + actions(s) + contact(s) + '</div>';
     });
-    html += '<div class="sf-card"><div class="sf-bar"><b>📝 Nota perjalanan</b><button class="sf-link" data-note>' + (t.note ? 'Ubah' : 'Tulis') + '</button></div>' +
-      (t.note ? '<div class="sf-sub">' + esc(t.note) + '</div>' : '<div class="sf-muted">Contoh: hujan lebat, lambat 10 minit.</div>') + '</div>';
+    html += '<div class="sf-notecard glass"><div class="sf-head"><b>Nota perjalanan</b><button class="sf-link" data-note>' + (t.note ? 'Ubah' : 'Tulis') + '</button></div>' +
+      (t.note ? '<div style="margin-top:6px">' + esc(t.note) + '</div>' : '<div class="sf-muted" style="margin-top:4px">Contoh: hujan lebat, lambat 10 minit.</div>') + '</div></div>';
+    html += '<div class="sf-dock glass"><button class="press" data-sort>' + I.sort + 'Susun</button><button class="press main" data-note2>' + I.note + 'Nota</button></div>';
     app.innerHTML = html;
-    app.querySelector('[data-back]').onclick = function () { state.trip = ''; render(); };
-    app.querySelector('[data-sort]').onclick = function () { state.sorting = t.students.map(function (s) { return { id: s.id, name: s.name }; }); render(); };
-    app.querySelector('[data-note]').onclick = function () { editNote(t); };
+    app.querySelector('[data-back]').onclick = function () { buzz(); state.trip = ''; render(); };
+    app.querySelector('[data-sort]').onclick = function () { buzz(); state.sorting = t.students.map(function (s) { return { id: s.id, name: s.name }; }); render(); window.scrollTo(0, 0); };
+    app.querySelector('[data-note]').onclick = app.querySelector('[data-note2]').onclick = function () { buzz(); state.noting = true; render(); window.scrollTo(0, 0); };
     app.querySelectorAll('[data-mark]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-id'), status = b.getAttribute('data-mark'), s = findStudent(t.key, id);
         if (status === '' && !confirm('Batalkan tanda untuk ' + s.name + '?')) return;
-        s.status = status; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: id, status: status } });
-        saveJson(KEY_DATA, state.data); render();
+        buzz(); s.status = status; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: id, status: status } });
+        saveJson(KEY_DATA, state.data); var y = window.scrollY; render(); window.scrollTo(0, y);
       };
     });
   }
 
   function actions(s) {
     var id = esc(s.id);
-    if (s.status === 'Naik') return '<div class="sf-state ok">✓ Sudah naik</div><div class="sf-acts"><button class="sf-act sampai" data-mark="Sampai" data-id="' + id + '">✓ Sampai</button><button class="sf-act batal" data-mark="" data-id="' + id + '">Batal</button></div>';
-    if (s.status === 'Sampai') return '<div class="sf-state ok">✓ Sudah sampai</div><div class="sf-acts"><button class="sf-act batal full" data-mark="" data-id="' + id + '">Batal</button></div>';
-    if (s.status === 'Tak datang') return '<div class="sf-state no">✗ Tak datang</div><div class="sf-acts"><button class="sf-act batal full" data-mark="" data-id="' + id + '">Batal</button></div>';
-    return '<div class="sf-acts"><button class="sf-act naik" data-mark="Naik" data-id="' + id + '">✓ Naik</button><button class="sf-act tak" data-mark="Tak datang" data-id="' + id + '">✗ Tak datang</button></div>';
+    if (s.status === 'Naik') return '<div class="sf-state ok">' + I.check + 'Sudah naik</div><div class="sf-acts"><button class="sf-act sampai press" data-mark="Sampai" data-id="' + id + '">' + I.flag + 'Sampai</button><button class="sf-act batal press" data-mark="" data-id="' + id + '">Batal</button></div>';
+    if (s.status === 'Sampai') return '<div class="sf-state ok">' + I.check + 'Sudah sampai</div><div class="sf-acts"><button class="sf-act batal full press" data-mark="" data-id="' + id + '">Batal</button></div>';
+    if (s.status === 'Tak datang') return '<div class="sf-state no">' + I.x + 'Tak datang</div><div class="sf-acts"><button class="sf-act batal full press" data-mark="" data-id="' + id + '">Batal</button></div>';
+    return '<div class="sf-acts"><button class="sf-act naik press" data-mark="Naik" data-id="' + id + '">' + I.check + 'Naik</button><button class="sf-act tak press" data-mark="Tak datang" data-id="' + id + '">' + I.x + 'Tak datang</button></div>';
   }
 
   function contact(s) {
     if (!s.phones || !s.phones.length) return '';
-    var p = s.phones[0], who = s.parent ? esc(s.parent) : 'Penjaga';
-    return '<div class="sf-contact"><a href="tel:+' + esc(p) + '">📞 ' + who + '</a><a href="https://wa.me/' + esc(p) + '" target="_blank" rel="noopener">WhatsApp</a>' +
-      (s.phones[1] ? '<a href="tel:+' + esc(s.phones[1]) + '">📞 No. 2</a>' : '') + '</div>';
+    var p = s.phones[0];
+    return '<div class="sf-contact"><a class="tel press" href="tel:+' + esc(p) + '">' + I.phone + esc(s.parent || 'Penjaga') + '</a><a class="wa press" href="https://wa.me/' + esc(p) + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a>' +
+      (s.phones[1] ? '<a class="tel press" href="tel:+' + esc(s.phones[1]) + '">' + I.phone + 'No. 2</a>' : '') + '</div>';
   }
 
-  function renderSort() {
-    var list = state.sorting, html = '<h1 class="sf-h">Susun ikut jalan anda</h1><p class="sf-muted">Tekan ▲ ▼ untuk alih. Yang paling atas diambil dulu.</p>';
+  function renderSort(movedIndex) {
+    var list = state.sorting, html = '<div class="fade-in"><h1 class="sf-large" style="font-size:30px">Susun laluan</h1><div class="sf-sub">Yang paling atas diambil dulu. Tekan anak panah untuk alih.</div>';
     list.forEach(function (s, i) {
-      html += '<div class="sf-sort"><span class="sf-num" style="display:inline-block;min-width:26px;text-align:center;font-weight:700">' + (i + 1) + '</span><span class="sf-name">' + esc(s.name) + '</span>' +
-        '<button aria-label="Naik" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>▲</button><button aria-label="Turun" data-down="' + i + '"' + (i === list.length - 1 ? ' disabled' : '') + '>▼</button></div>';
+      html += '<div class="sf-sort glass' + (i === movedIndex ? ' moved' : '') + '"><span class="n">' + (i + 1) + '</span><span class="sf-name">' + esc(s.name) + '</span>' +
+        '<button class="press" aria-label="Alih ke atas" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>' + I.up + '</button><button class="press" aria-label="Alih ke bawah" data-down="' + i + '"' + (i === list.length - 1 ? ' disabled' : '') + '>' + I.down + '</button></div>';
     });
-    html += '<div class="sf-sticky"><button class="sf-btn sf-light" data-cancel>Batal</button><button class="sf-btn sf-yellow" data-save>Simpan susunan</button></div>';
+    html += '</div><div class="sf-dock glass"><button class="press" data-cancel>Batal</button><button class="press main" data-save>' + I.check + 'Simpan</button></div>';
     app.innerHTML = html;
-    function move(i, j) { var x = list[i]; list[i] = list[j]; list[j] = x; renderSort(); }
+    function move(i, j) { buzz(); var x = list[i]; list[i] = list[j]; list[j] = x; renderSort(j); }
     app.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { var i = +b.getAttribute('data-up'); move(i, i - 1); }; });
     app.querySelectorAll('[data-down]').forEach(function (b) { b.onclick = function () { var i = +b.getAttribute('data-down'); move(i, i + 1); }; });
     app.querySelector('[data-cancel]').onclick = function () { state.sorting = null; render(); };
@@ -170,25 +207,25 @@
       ids.forEach(function (id, i) { pos[id] = i; });
       t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.students.forEach(function (s) { s.baru = false; }); t.ordered = true;
       enqueue({ action: 'order', data: { trip: t.key, ids: ids } }); saveJson(KEY_DATA, state.data);
-      state.sorting = null; toast('Susunan disimpan'); render();
+      state.sorting = null; buzz(); toast('Susunan disimpan'); render();
     };
   }
 
-  function editNote(t) {
-    app.innerHTML = '<h1 class="sf-h">Nota perjalanan</h1><p class="sf-muted">' + esc(t.leg + ' ' + niceTime(t.time)) + '. Disimpan untuk admin, tiada mesej dihantar.</p>' +
-      '<textarea class="sf-input" maxlength="300" data-text placeholder="Contoh: hujan lebat, lambat 10 minit">' + esc(t.note) + '</textarea>' +
-      '<div class="sf-sticky"><button class="sf-btn sf-light" data-cancel>Batal</button><button class="sf-btn sf-yellow" data-save>Simpan nota</button></div>';
-    app.querySelector('[data-cancel]').onclick = function () { render(); };
+  function renderNote(t) {
+    app.innerHTML = '<div class="fade-in"><h1 class="sf-large" style="font-size:30px">Nota perjalanan</h1><div class="sf-sub">' + esc(tripTitle(t)) + '. Disimpan untuk admin sahaja, tiada mesej dihantar.</div>' +
+      '<div class="glass" style="border-radius:22px;padding:12px"><textarea class="sf-input" maxlength="300" data-text placeholder="Contoh: hujan lebat, lambat 10 minit">' + esc(t.note) + '</textarea></div></div>' +
+      '<div class="sf-dock glass"><button class="press" data-cancel>Batal</button><button class="press main" data-save>' + I.check + 'Simpan nota</button></div>';
+    app.querySelector('[data-cancel]').onclick = function () { state.noting = false; render(); };
     app.querySelector('[data-save]').onclick = function () {
       t.note = app.querySelector('[data-text]').value.replace(/\s+/g, ' ').trim().slice(0, 300);
       enqueue({ action: 'note', data: { date: state.data.date, trip: t.key, text: t.note } }); saveJson(KEY_DATA, state.data);
-      toast('Nota disimpan'); render();
+      state.noting = false; buzz(); toast('Nota disimpan'); render();
     };
   }
 
   function logout(expired) {
     [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_QUEUE].forEach(function (k) { localStorage.removeItem(k); });
-    state = { token: '', driver: null, data: null, trip: '', sorting: null, busy: false };
+    state = { token: '', driver: null, data: null, trip: '', sorting: null, noting: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
 
@@ -197,13 +234,13 @@
     var db = demoApi.db = demoApi.db || { trips: [
       { key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', ordered: false, note: '', students: [
         { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 1, Jalan 3/51, Seksyen 3', parent: 'Puan Contoh', phones: ['60100000001'], notes: 'Tunggu depan pagar', status: '', baru: false },
-        { id: 'D2', name: 'Siti Nur', kelas: 'Tingkatan 2', school: 'SMK Jalan 3', from: 'Transit Flat PKNS (Seksyen 3)', to: 'SMK Jalan 3', address: '', parent: 'Encik Contoh', phones: ['60100000002', '60100000003'], notes: 'Alahan kacang', status: '', baru: false },
-        { id: 'D3', name: 'Danish', kelas: 'Darjah 1', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 9, Jalan 3/6K, Seksyen 3', parent: 'Puan Demo', phones: ['60100000004'], notes: '', status: '', baru: false }] },
+        { id: 'D2', name: 'Siti Nur Aisyah', kelas: 'Tingkatan 2', school: 'SMK Jalan 3', from: 'Transit Flat PKNS (Seksyen 3)', to: 'SMK Jalan 3', address: '', parent: 'Encik Contoh', phones: ['60100000002', '60100000003'], notes: 'Alahan kacang', status: '', baru: false },
+        { id: 'D3', name: 'Danish Iskandar', kelas: 'Darjah 1', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 9, Jalan 3/6K, Seksyen 3', parent: 'Puan Demo', phones: ['60100000004'], notes: '', status: '', baru: true }] },
       { key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', ordered: false, note: '', students: [
         { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'SK Jalan 3', to: 'Rumah', address: 'No 1, Jalan 3/51, Seksyen 3', parent: 'Puan Contoh', phones: ['60100000001'], notes: '', status: '', baru: false }] }] };
     var res;
-    if (action === 'login') res = data.pin === '1234' ? { ok: true, token: 'demo', driver: { name: 'Demo', van: 'WA 2438 U' } } : { ok: false, error: 'BAD_LOGIN' };
-    else if (action === 'today') res = { ok: true, date: today(), driver: { name: 'Demo', van: 'WA 2438 U' }, trips: JSON.parse(JSON.stringify(db.trips)) };
+    if (action === 'login') res = data.pin === '1234' ? { ok: true, token: 'demo', driver: { name: 'Demo Pemandu', van: 'WA 2438 U' } } : { ok: false, error: 'BAD_LOGIN' };
+    else if (action === 'today') res = { ok: true, date: today(), driver: { name: 'Demo Pemandu', van: 'WA 2438 U' }, trips: JSON.parse(JSON.stringify(db.trips)) };
     else if (action === 'mark') { db.trips.forEach(function (t) { if (t.key === data.trip) t.students.forEach(function (s) { if (s.id === data.studentId) s.status = data.status; }); }); res = { ok: true }; }
     else if (action === 'order') { var t = db.trips.filter(function (x) { return x.key === data.trip; })[0], pos = {}; data.ids.forEach(function (id, i) { pos[id] = i; }); t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.ordered = true; res = { ok: true }; }
     else if (action === 'note') { db.trips.forEach(function (t) { if (t.key === data.trip) t.note = data.text; }); res = { ok: true, text: data.text }; }
@@ -212,5 +249,5 @@
 
   // ---------- start ----------
   if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/staff/sw.js', { scope: '/staff/' }).catch(function () {});
-  if (state.token) { render(); load(true); flush(); } else renderLogin();
+  if (state.token) { render(); load(); flush(); } else renderLogin();
 })();

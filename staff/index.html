@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#102b3c">
+  <meta name="theme-color" content="#eaf1f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#08131b" media="(prefers-color-scheme: dark)">
   <title>Salut Staff</title>
   <link rel="manifest" href="/staff/manifest.webmanifest">
   <link rel="icon" href="/assets/favicon-192.png">
@@ -13,13 +14,17 @@
 </head>
 <body>
   <header class="sf-top">
-    <div class="sf-brand"><span aria-hidden="true">🚌</span> Salut Staff</div>
-    <div class="sf-net" data-net hidden>Tiada internet: tanda disimpan dan akan dihantar</div>
+    <div class="sf-topbar glass">
+      <div class="sf-logo"><img src="/assets/logo-128.png" alt=""></div>
+      <div class="sf-brand">Salut Staff</div>
+      <div data-vanchip></div>
+    </div>
+    <div class="sf-net glass" data-net hidden>Tiada internet. Tanda disimpan dalam telefon dan akan dihantar.</div>
   </header>
   <main id="app" class="sf-main" aria-live="polite">
     <p class="sf-muted">Memuatkan…</p>
   </main>
-  <div class="sf-toast" data-toast hidden></div>
+  <div class="sf-toast glass" data-toast hidden></div>
   <script src="/staff/app.js"></script>
 </body>
 </html>

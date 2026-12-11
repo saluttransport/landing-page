@@ -1,7 +1,7 @@
 // Salut Staff service worker: keeps the app screens on the phone so it opens with a weak signal.
 // Only the app files are cached. /api/staff (pupil data) is never cached here; the app keeps its own copy.
-var CACHE = 'salut-staff-v1';
-var FILES = ['/staff/', '/staff/app.js', '/staff/staff.css', '/staff/manifest.webmanifest', '/assets/app-icon-192.png'];
+var CACHE = 'salut-staff-v2';
+var FILES = ['/staff/', '/staff/app.js', '/staff/staff.css', '/staff/manifest.webmanifest', '/assets/app-icon-192.png', '/assets/logo-128.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
