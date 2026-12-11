@@ -1,11 +1,16 @@
 // Salut Staff: app pemandu (PWA). Talks only to /api/staff (Netlify function -> Apps Script "Salut Staff API").
 // Owner decisions 11 Dec 2026: phone + PIN log-in, driver orders the stops, two steps Naik then Sampai, a short note
 // per trip, no notifications. Marks are saved on the phone first and sent in order, so a weak signal loses nothing.
+// Layout like a phone app: brand bar + bottom tabs (Hari ini / Ringkasan / Profil); inside a trip a navigation bar
+// with back, Susun and Nota. Log keluar lives in Profil.
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_QUEUE = 'salutStaff.queue';
-  var app = document.getElementById('app'), toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]'), chipEl = document.querySelector('[data-vanchip]');
-  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), trip: '', sorting: null, noting: false, open: '', showDone: false };
+  var VERSION = '1.0';
+  var OFFICE_PHONE = '60123539977';
+  var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
+  var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
+  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
 
   // ---------- small helpers ----------
@@ -19,7 +24,7 @@
   function niceDate(iso) { var p = String(iso || today()).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
   function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 14 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
   function initials(name) { var w = String(name || '?').replace(/\b(bin|binti|bt|b|a\/l|a\/p)\b\.?/gi, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
-  var AV = ['#f59e0b', '#0f8b8d', '#2563eb', '#db2777', '#7c3aed', '#16a34a', '#ea580c', '#0891b2'];
+  var AV = ['#e9a21b', '#0f8b8d', '#2563eb', '#db2777', '#7c3aed', '#16a34a', '#ea580c', '#0891b2'];
   function avColor(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AV[h % AV.length]; }
   var ERR = { BAD_LOGIN: 'Nombor telefon atau PIN salah.', LOCKED: 'Terlalu banyak cubaan. Cuba lagi selepas 15 minit atau hubungi admin.',
     AUTH: 'Sila log masuk semula.', NO_TRIP: 'Perjalanan ini sudah berubah. Senarai dimuat semula.', NO_STUDENT: 'Pelajar ini sudah tiada dalam perjalanan ini. Senarai dimuat semula.',
@@ -39,12 +44,19 @@
     sort: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 4v16M8 4L5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg>',
     note: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 16h5"/></svg>',
     back: '<svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    chev: '<svg class="ic" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
     up: '<svg class="ic" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
     down: '<svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
     refresh: '<svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
     out: '<svg class="ic" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',
-    van: '<svg class="ic" viewBox="0 0 24 24"><path d="M3 16V8a2 2 0 0 1 2-2h10l4 4h2v6h-2"/><path d="M3 16h2M9 16h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>'
+    van: '<svg class="ic" viewBox="0 0 24 24"><path d="M3 16V8a2 2 0 0 1 2-2h10l4 4h2v6h-2"/><path d="M3 16h2M9 16h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+    today: '<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9 15l2 2 4-4"/></svg>',
+    chart: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
+    user: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+    help: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14M12 17h.01"/></svg>',
+    info: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
   };
+  var BRAND = '<span class="sf-brandmark" aria-label="Salut Transport Staff"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span><span class="sf-staff">Staff</span></span>';
 
   // ---------- API ----------
   function api(action, data) {
@@ -80,28 +92,46 @@
       render();
     });
   }
-  function applyQueue() {
-    queue().forEach(function (it) { if (it.action !== 'mark') return; var s = findStudent(it.data.trip, it.data.studentId); if (s) s.status = it.data.status; });
-  }
+  function applyQueue() { queue().forEach(function (it) { if (it.action !== 'mark') return; var s = findStudent(it.data.trip, it.data.studentId); if (s) s.status = it.data.status; }); }
   function findTrip(key) { return state.data && state.data.trips.filter(function (t) { return t.key === key; })[0]; }
   function findStudent(tripKey, id) { var t = findTrip(tripKey); return t && t.students.filter(function (s) { return s.id === id; })[0]; }
   function counts(t) { var c = { naik: 0, sampai: 0, tak: 0, all: t.students.length }; t.students.forEach(function (s) { if (s.status === 'Naik') c.naik++; if (s.status === 'Sampai') c.sampai++; if (s.status === 'Tak datang') c.tak++; }); c.done = c.sampai + c.tak; return c; }
   function tripTitle(t) { return (t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time); }
 
-  // ---------- views ----------
-  function render() {
-    chipEl.innerHTML = state.token && state.driver ? '<span class="sf-chip">' + I.van + esc(state.driver.van) + '</span>' : '';
-    if (!state.token) return renderLogin();
-    if (!state.data) { app.innerHTML = '<p class="sf-muted">Memuatkan senarai…</p>'; return; }
-    if (state.sorting) return renderSort();
-    if (state.noting && findTrip(state.trip)) return renderNote(findTrip(state.trip));
-    if (state.trip && findTrip(state.trip)) return renderTrip(findTrip(state.trip));
-    state.trip = ''; renderTrips();
+  // ---------- frame: top bar + tab bar ----------
+  function brandBar() {
+    top.innerHTML = '<div class="sf-bar">' + BRAND + (state.driver ? '<span class="sf-vanchip">' + I.van + esc(state.driver.van) + '</span>' : '') + '</div>';
+  }
+  function navBar(title, left, right) {
+    top.innerHTML = '<div class="sf-nav"><div class="l">' + (left || '') + '</div><h1>' + esc(title) + '</h1><div class="r">' + (right || '') + '</div></div>';
+  }
+  function tabs(show) {
+    tabbar.hidden = !show; app.classList.toggle('no-tabs', !show);
+    if (!show) return;
+    var absent = 0; if (state.data) state.data.trips.forEach(function (t) { absent += counts(t).tak; });
+    var T = [['today', I.today, 'Hari ini'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']];
+    tabbar.innerHTML = '<div class="in">' + T.map(function (x) { return '<button class="sf-tab' + (state.tab === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + x[2] + (x[3] ? '<span class="dot">' + x[3] + '</span>' : '') + '</button>'; }).join('') + '</div>';
+    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); window.scrollTo(0, 0); }; });
   }
 
+  // ---------- views ----------
+  function render(anim) {
+    var cls = anim === 'push' ? 'view-push' : anim === 'in' ? 'view-in' : '';
+    if (!state.token) return renderLogin();
+    if (!state.data) { brandBar(); tabs(true); app.innerHTML = skeleton(); return; }
+    if (state.sorting) return renderSort();
+    if (state.page === 'note' && findTrip(state.trip)) return renderNote(findTrip(state.trip));
+    if (state.trip && findTrip(state.trip)) return renderTrip(findTrip(state.trip), cls);
+    state.trip = ''; state.page = '';
+    if (state.tab === 'summary') return renderSummary(cls);
+    if (state.tab === 'profile') return renderProfile(cls);
+    renderToday(cls);
+  }
+  function skeleton() { var s = ''; for (var i = 0; i < 3; i++) s += '<div class="sk card"><i style="width:40%"></i><i style="width:70%"></i><i style="width:55%"></i></div>'; return s; }
+
   function renderLogin(err) {
-    chipEl.innerHTML = '';
-    app.innerHTML = '<div class="sf-login glass fade-in"><div class="sf-loginmark"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="64" height="64"></span><span class="sf-wordmark big" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span></div><h1>Staff</h1>' +
+    top.innerHTML = ''; tabs(false);
+    app.innerHTML = '<div class="sf-login card view-in"><div class="sf-loginmark"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="60" height="60"></span><span class="sf-wordmark big" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span></div><h1>Staff</h1>' +
       '<div class="sf-muted">Log masuk dengan telefon dan PIN daripada admin.</div><form data-login>' +
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
       '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
@@ -111,8 +141,8 @@
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
         if (!res.ok) return renderLogin(ERR[res.error] || 'Tidak dapat log masuk. Cuba lagi.');
-        state.token = res.token; state.driver = res.driver; localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
-        app.innerHTML = '<p class="sf-muted">Memuatkan senarai…</p>'; load();
+        state.token = res.token; state.driver = res.driver; state.tab = 'today'; localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
+        render(); load();
       });
     });
   }
@@ -122,54 +152,80 @@
     return '<div class="sf-ring"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="' + r + '"/><circle class="fg" cx="23" cy="23" r="' + r + '" stroke-dasharray="' + len.toFixed(1) + '" stroke-dashoffset="' + (len * (1 - frac)).toFixed(1) + '"/></svg><span>' + c.done + '/' + c.all + '</span></div>';
   }
 
-  function renderTrips() {
+  function renderToday(cls) {
+    brandBar(); tabs(true);
     var d = state.data, hour = new Date().getHours(), hello = hour < 12 ? 'Selamat pagi' : hour < 19 ? 'Selamat petang' : 'Selamat malam';
-    var html = '<div class="fade-in"><div class="sf-head"><div class="sf-sub" style="margin:8px 2px 0">' + esc(niceDate(d.date)) + '</div><button class="sf-link" data-refresh>' + I.refresh + 'Muat semula</button></div>' +
-      '<h1 class="sf-large">' + hello + ', ' + esc((d.driver.name || '').split(' ')[0]) + '</h1><div class="sf-sub">Perjalanan hari ini untuk van ' + esc(d.driver.van) + '</div>';
-    if (!d.trips.length) html += '<div class="sf-empty glass">Tiada pelajar untuk van ini.<br>Hubungi admin jika ini salah.</div>';
+    var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div>' +
+      '<h1 class="sf-large">' + hello + ', ' + esc((d.driver.name || '').split(' ')[0]) + '</h1><div class="sf-sub">' + d.trips.length + ' perjalanan hari ini</div>';
+    if (!d.trips.length) html += '<div class="sf-empty card">Tiada pelajar untuk van ini.<br>Hubungi admin jika ini salah.</div>';
     d.trips.forEach(function (t) {
       var c = counts(t), done = c.all && c.done === c.all;
-      html += '<button class="sf-trip glass press" data-trip="' + esc(t.key) + '"><span class="sf-icon ' + (t.leg === 'Pergi' ? 'pergi' : 'balik') + '">' + (t.leg === 'Pergi' ? I.sun : I.home) + '</span>' +
-        '<span class="sf-t"><span class="sf-time">' + esc(niceTime(t.time)) + '</span><span class="sf-meta" style="display:block">' + (t.leg === 'Pergi' ? 'Pergi ke sekolah' : 'Balik dari sekolah') + ' · ' + c.all + ' pelajar</span>' +
-        '<span class="sf-pills">' + (done ? '<span class="sf-pill ok">' + I.check + 'Selesai</span>' : '') + (c.naik ? '<span class="sf-pill ok">Naik ' + c.naik + '</span>' : '') +
-        (c.sampai && !done ? '<span class="sf-pill blue">Sampai ' + c.sampai + '</span>' : '') + (c.tak ? '<span class="sf-pill no">Tak datang ' + c.tak + '</span>' : '') +
-        (t.note ? '<span class="sf-pill">' + I.note + 'Nota</span>' : '') + '</span></span>' + ring(c) + '</button>';
+      html += '<button class="sf-trip card press" data-trip="' + esc(t.key) + '"><span class="sf-icon ' + (t.leg === 'Pergi' ? 'pergi' : 'balik') + '">' + (t.leg === 'Pergi' ? I.sun : I.home) + '</span>' +
+        '<span class="sf-t"><span class="sf-time">' + esc(niceTime(t.time)) + '</span><span class="sf-meta">' + (t.leg === 'Pergi' ? 'Pergi ke sekolah' : 'Balik dari sekolah') + ' · ' + c.all + ' pelajar</span>' +
+        '<span class="sf-pills">' + (done ? '<span class="sf-pill ok">' + I.check + 'Selesai</span>' : '') + (c.naik ? '<span class="sf-pill ok">Dalam van ' + c.naik + '</span>' : '') +
+        (c.tak ? '<span class="sf-pill no">Tak datang ' + c.tak + '</span>' : '') + (t.note ? '<span class="sf-pill">' + I.note + 'Nota</span>' : '') + '</span></span>' + ring(c) + '</button>';
     });
-    html += '<div style="text-align:center;margin-top:10px"><button class="sf-link" data-logout>' + I.out + 'Log keluar</button></div></div>';
-    app.innerHTML = html;
-    app.querySelector('[data-refresh]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
-    app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Staff?')) logout(); };
-    app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { buzz(); state.trip = b.getAttribute('data-trip'); state.open = ''; state.showDone = false; render(); window.scrollTo(0, 0); }; });
+    app.innerHTML = html + '</div>';
+    app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { buzz(); state.trip = b.getAttribute('data-trip'); state.open = ''; state.showDone = false; render('push'); window.scrollTo(0, 0); }; });
   }
 
-  // One short row per pupil; tap opens the details. Pupils already Sampai / Tak datang move to a folded "Selesai"
-  // group at the bottom, so the list gets shorter as the trip goes on (owner 11 Dec 2026: cards were too long).
-  function place(t, s) {
-    var p = t.leg === 'Pergi' ? s.from : s.to;
-    return p === 'Rumah' ? 'Rumah' + (s.area ? ' · ' + s.area.split(', ').pop() : '') : p;
+  function renderSummary(cls) {
+    brandBar(); tabs(true);
+    var d = state.data, all = 0, done = 0, absent = [], notes = [];
+    d.trips.forEach(function (t) { var c = counts(t); all += c.all; done += c.done;
+      t.students.forEach(function (s) { if (s.status === 'Tak datang') absent.push({ s: s, t: t }); });
+      if (t.note) notes.push(t); });
+    var html = '<div class="' + cls + '"><h1 class="sf-large">Ringkasan</h1><div class="sf-sub">' + esc(niceDate(d.date)) + ' · Van ' + esc(d.driver.van) + '</div>' +
+      '<div class="sf-stat3"><div class="card"><b>' + d.trips.length + '</b><span>Perjalanan</span></div><div class="card"><b>' + done + '/' + all + '</b><span>Selesai</span></div><div class="card"><b style="color:var(--no)">' + absent.length + '</b><span>Tak datang</span></div></div>';
+    html += '<div class="sf-section">Tak datang hari ini</div>';
+    html += absent.length ? '<div class="sf-group card">' + absent.map(function (x) { return '<div class="sf-item"><div class="sf-av" style="width:34px;height:34px;font-size:12.5px;background:' + avColor(x.s.id) + '">' + esc(initials(x.s.name)) + '</div><div class="k"><div class="sf-name">' + esc(x.s.name) + '</div><div class="sf-small">' + esc(tripTitle(x.t)) + '</div></div></div>'; }).join('') + '</div>'
+      : '<div class="sf-empty card">Tiada pelajar ditanda tak datang.</div>';
+    html += '<div class="sf-section">Nota perjalanan</div>';
+    html += notes.length ? '<div class="sf-group card">' + notes.map(function (t) { return '<div class="sf-item"><div class="k"><div class="sf-name">' + esc(tripTitle(t)) + '</div><div class="sf-small" style="white-space:normal">' + esc(t.note) + '</div></div></div>'; }).join('') + '</div>'
+      : '<div class="sf-empty card">Tiada nota hari ini.</div>';
+    app.innerHTML = html + '</div>';
   }
-  function renderTrip(t) {
-    var c = counts(t), pct = c.all ? Math.round(c.done / c.all * 100) : 0;
-    var todo = [], done = [];
+
+  function renderProfile(cls) {
+    brandBar(); tabs(true);
+    var d = state.driver || {};
+    var html = '<div class="' + cls + '"><h1 class="sf-large">Profil</h1><div class="sf-sub">Akaun pemandu</div>' +
+      '<div class="sf-profile card"><div class="sf-av">' + esc(initials(d.name)) + '</div><div><b>' + esc(d.name) + '</b><span class="sf-vanchip" style="margin-top:6px">' + I.van + esc(d.van) + '</span></div></div>' +
+      '<div class="sf-section">Aplikasi</div><div class="sf-group card">' +
+      '<button class="sf-item press" data-reload><span class="ico" style="background:var(--teal)">' + I.refresh + '</span><span class="k">Muat semula senarai</span><span class="chev">' + I.chev + '</span></button>' +
+      '<a class="sf-item press" href="https://wa.me/' + OFFICE_PHONE + '" target="_blank" rel="noopener"><span class="ico" style="background:#16a34a">' + I.help + '</span><span class="k">Bantuan: WhatsApp admin</span><span class="chev">' + I.chev + '</span></a>' +
+      '<div class="sf-item"><span class="ico" style="background:#7c8b97">' + I.info + '</span><span class="k">Versi app</span><span class="v">' + VERSION + (DEMO ? ' (demo)' : '') + '</span></div></div>' +
+      '<div class="sf-section">&nbsp;</div><div class="sf-group card"><button class="sf-item danger press" data-logout>Log keluar</button></div></div>';
+    app.innerHTML = html;
+    app.querySelector('[data-reload]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
+    app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Staff?')) logout(); };
+  }
+
+  // One short row per pupil; tap opens the details. Pupils already Sampai / Tak datang fold into "Selesai" at the
+  // bottom, so the list gets shorter as the trip goes on (owner 11 Dec 2026: cards were too long).
+  function place(t, s) { var p = t.leg === 'Pergi' ? s.from : s.to; return p === 'Rumah' ? 'Rumah' + (s.area ? ' · ' + s.area.split(', ').pop() : '') : p; }
+  function renderTrip(t, cls) {
+    navBar(tripTitle(t), '<button class="sf-navbtn" data-back>' + I.back + 'Kembali</button>',
+      '<button class="sf-navbtn icon" data-sort aria-label="Susun laluan">' + I.sort + '</button><button class="sf-navbtn icon" data-note aria-label="Nota perjalanan">' + I.note + '</button>');
+    tabs(false);
+    var c = counts(t), pct = c.all ? Math.round(c.done / c.all * 100) : 0, todo = [], done = [];
     t.students.forEach(function (s, i) { s._n = i + 1; (s.status === 'Sampai' || s.status === 'Tak datang' ? done : todo).push(s); });
-    var html = '<div class="fade-in"><div class="sf-head"><button class="sf-link" data-back>' + I.back + 'Perjalanan</button><span class="sf-muted">' + c.done + '/' + c.all + ' selesai</span></div>' +
-      '<h1 class="sf-large" style="font-size:28px">' + esc(tripTitle(t)) + '</h1><div class="sf-progress"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="sf-pills" style="margin:8px 2px 14px"><span class="sf-pill">Belum ' + (c.all - c.done - c.naik) + '</span><span class="sf-pill ok">Dalam van ' + c.naik + '</span>' +
+    var html = '<div class="' + (cls || '') + '"><div class="sf-tripsum"><b>' + c.done + ' daripada ' + c.all + ' selesai</b><span class="sf-muted">' + pct + '%</span></div><div class="sf-progress"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="sf-pills" style="margin:0 2px 14px"><span class="sf-pill">Belum ' + (c.all - c.done - c.naik) + '</span><span class="sf-pill ok">Dalam van ' + c.naik + '</span>' +
       '<span class="sf-pill blue">Sampai ' + c.sampai + '</span><span class="sf-pill no">Tak datang ' + c.tak + '</span></div>';
-    if (!t.ordered && t.students.length > 1) html += '<div class="sf-muted" style="margin:-4px 4px 10px">Susunan ikut kawasan. Tekan <b>Susun</b> untuk ikut jalan anda.</div>';
-    if (!todo.length) html += '<div class="sf-empty glass"><span class="sf-done-ic">' + I.check + '</span><b>Semua pelajar selesai</b><div class="sf-muted">Tekan "Selesai" di bawah untuk lihat atau batal tanda.</div></div>';
-    if (todo.length) html += '<div class="sf-list glass">' + todo.map(function (s) { return row(t, s); }).join('') + '</div>';
+    if (!t.ordered && t.students.length > 1 && todo.length) html += '<div class="sf-muted" style="margin:-4px 4px 10px">Susunan ikut kawasan. Tekan ' + '<b>⇅</b> di atas untuk ikut jalan anda.</div>';
+    if (!todo.length) html += '<div class="sf-empty card"><span class="sf-done-ic">' + I.check + '</span><b>Semua pelajar selesai</b><div class="sf-muted">Tekan "Selesai" di bawah untuk lihat atau batal tanda.</div></div>';
+    if (todo.length) html += '<div class="sf-list card">' + todo.map(function (s) { return row(t, s); }).join('') + '</div>';
     if (done.length) {
       html += '<button class="sf-donehead press" data-showdone>' + (state.showDone ? I.up : I.down) + 'Selesai (' + done.length + ')</button>';
-      if (state.showDone) html += '<div class="sf-list glass">' + done.map(function (s) { return row(t, s); }).join('') + '</div>';
+      if (state.showDone) html += '<div class="sf-list card">' + done.map(function (s) { return row(t, s); }).join('') + '</div>';
     }
-    html += '<div class="sf-notecard glass"><div class="sf-head"><b>Nota perjalanan</b><button class="sf-link" data-note>' + (t.note ? 'Ubah' : 'Tulis') + '</button></div>' +
+    html += '<div class="sf-notecard card"><div class="hd"><b>Nota perjalanan</b><button class="sf-textbtn" data-note2>' + (t.note ? 'Ubah' : 'Tulis') + '</button></div>' +
       (t.note ? '<div style="margin-top:6px">' + esc(t.note) + '</div>' : '<div class="sf-muted" style="margin-top:4px">Contoh: hujan lebat, lambat 10 minit.</div>') + '</div></div>';
-    html += '<div class="sf-dock glass"><button class="press" data-sort>' + I.sort + 'Susun</button><button class="press main" data-note2>' + I.note + 'Nota</button></div>';
     app.innerHTML = html;
-    app.querySelector('[data-back]').onclick = function () { buzz(); state.trip = ''; state.open = ''; render(); };
-    app.querySelector('[data-sort]').onclick = function () { buzz(); state.sorting = t.students.map(function (s) { return { id: s.id, name: s.name }; }); render(); window.scrollTo(0, 0); };
-    app.querySelector('[data-note]').onclick = app.querySelector('[data-note2]').onclick = function () { buzz(); state.noting = true; render(); window.scrollTo(0, 0); };
+    top.querySelector('[data-back]').onclick = function () { buzz(); state.trip = ''; state.open = ''; render('in'); window.scrollTo(0, 0); };
+    top.querySelector('[data-sort]').onclick = function () { buzz(); state.sorting = t.students.map(function (s) { return { id: s.id, name: s.name }; }); render(); window.scrollTo(0, 0); };
+    top.querySelector('[data-note]').onclick = app.querySelector('[data-note2]').onclick = function () { buzz(); state.page = 'note'; render(); window.scrollTo(0, 0); };
     var sd = app.querySelector('[data-showdone]'); if (sd) sd.onclick = function () { state.showDone = !state.showDone; keepScroll(); };
     app.querySelectorAll('[data-open]').forEach(function (r) { r.onclick = function (e) { if (e.target.closest('button,a')) return; var id = r.getAttribute('data-open'); state.open = state.open === id ? '' : id; keepScroll(); }; });
     app.querySelectorAll('[data-mark]').forEach(function (b) {
@@ -191,7 +247,7 @@
       : st === 'Sampai' ? '<span class="sf-badge ok">' + I.check + 'Sampai' + (s.sampaiAt ? ' ' + esc(s.sampaiAt) : '') + '</span>'
       : '<span class="sf-badge no">' + I.x + 'Tak datang</span>';
     var html = '<div class="sf-row' + (open ? ' is-open' : '') + (st === 'Tak datang' ? ' is-absent' : '') + '" data-open="' + id + '">' +
-      '<div class="sf-av sm" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '<em>' + s._n + '</em></div>' +
+      '<div class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '<em>' + s._n + '</em></div>' +
       '<div class="sf-rmain"><div class="sf-name">' + esc(s.name) + (s.notes ? ' <span class="sf-warn" title="Ada nota">' + I.warn + '</span>' : '') + (s.baru ? ' <span class="sf-pill new">Baru</span>' : '') + '</div>' +
       '<div class="sf-small">' + (st === 'Naik' ? '<b class="sf-in">Dalam van · </b>' : '') + esc(place(t, s)) + '</div></div>' + quick + '</div>';
     if (open) {
@@ -206,8 +262,8 @@
   // Inside the opened row: the less common buttons (the next step is already on the row itself).
   function actions(s) {
     var id = esc(s.id);
-    if (s.status === '') return '<div class="sf-acts"><button class="sf-act tak press full" data-mark="Tak datang" data-id="' + id + '">' + I.x + 'Tak datang</button></div>';
-    return '<div class="sf-acts"><button class="sf-act batal press full" data-mark="" data-id="' + id + '">Batal tanda (' + esc(s.status) + ')</button></div>';
+    if (s.status === '') return '<div class="sf-acts"><button class="sf-act tak press" data-mark="Tak datang" data-id="' + id + '">' + I.x + 'Tak datang</button></div>';
+    return '<div class="sf-acts"><button class="sf-act batal press" data-mark="" data-id="' + id + '">Batal tanda (' + esc(s.status) + ')</button></div>';
   }
 
   function contact(s) {
@@ -218,18 +274,19 @@
   }
 
   function renderSort(movedIndex) {
-    var list = state.sorting, html = '<div class="fade-in"><h1 class="sf-large" style="font-size:30px">Susun laluan</h1><div class="sf-sub">Yang paling atas diambil dulu. Tekan anak panah untuk alih.</div>';
+    navBar('Susun laluan', '<button class="sf-navbtn" data-cancel>Batal</button>', '<button class="sf-navbtn save" data-save>Simpan</button>');
+    tabs(false);
+    var list = state.sorting, html = '<div class="sf-sub" style="margin-top:4px">Yang paling atas diambil dulu. Tekan anak panah untuk alih.</div>';
     list.forEach(function (s, i) {
-      html += '<div class="sf-sort glass' + (i === movedIndex ? ' moved' : '') + '"><span class="n">' + (i + 1) + '</span><span class="sf-name">' + esc(s.name) + '</span>' +
+      html += '<div class="sf-sort card' + (i === movedIndex ? ' moved' : '') + '"><span class="n">' + (i + 1) + '</span><span class="sf-name">' + esc(s.name) + '</span>' +
         '<button class="press" aria-label="Alih ke atas" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>' + I.up + '</button><button class="press" aria-label="Alih ke bawah" data-down="' + i + '"' + (i === list.length - 1 ? ' disabled' : '') + '>' + I.down + '</button></div>';
     });
-    html += '</div><div class="sf-dock glass"><button class="press" data-cancel>Batal</button><button class="press main" data-save>' + I.check + 'Simpan</button></div>';
     app.innerHTML = html;
-    function move(i, j) { buzz(); var x = list[i]; list[i] = list[j]; list[j] = x; renderSort(j); }
+    function move(i, j) { buzz(); var x = list[i]; list[i] = list[j]; list[j] = x; var y = window.scrollY; renderSort(j); window.scrollTo(0, y); }
     app.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { var i = +b.getAttribute('data-up'); move(i, i - 1); }; });
     app.querySelectorAll('[data-down]').forEach(function (b) { b.onclick = function () { var i = +b.getAttribute('data-down'); move(i, i + 1); }; });
-    app.querySelector('[data-cancel]').onclick = function () { state.sorting = null; render(); };
-    app.querySelector('[data-save]').onclick = function () {
+    top.querySelector('[data-cancel]').onclick = function () { state.sorting = null; render(); };
+    top.querySelector('[data-save]').onclick = function () {
       var t = findTrip(state.trip), ids = list.map(function (s) { return s.id; }), pos = {};
       ids.forEach(function (id, i) { pos[id] = i; });
       t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.students.forEach(function (s) { s.baru = false; }); t.ordered = true;
@@ -239,20 +296,21 @@
   }
 
   function renderNote(t) {
-    app.innerHTML = '<div class="fade-in"><h1 class="sf-large" style="font-size:30px">Nota perjalanan</h1><div class="sf-sub">' + esc(tripTitle(t)) + '. Disimpan untuk admin sahaja, tiada mesej dihantar.</div>' +
-      '<div class="glass" style="border-radius:22px;padding:12px"><textarea class="sf-input" maxlength="300" data-text placeholder="Contoh: hujan lebat, lambat 10 minit">' + esc(t.note) + '</textarea></div></div>' +
-      '<div class="sf-dock glass"><button class="press" data-cancel>Batal</button><button class="press main" data-save>' + I.check + 'Simpan nota</button></div>';
-    app.querySelector('[data-cancel]').onclick = function () { state.noting = false; render(); };
-    app.querySelector('[data-save]').onclick = function () {
+    navBar('Nota perjalanan', '<button class="sf-navbtn" data-cancel>Batal</button>', '<button class="sf-navbtn save" data-save>Simpan</button>');
+    tabs(false);
+    app.innerHTML = '<div class="view-in"><div class="sf-sub" style="margin-top:4px">' + esc(tripTitle(t)) + '. Disimpan untuk admin sahaja, tiada mesej dihantar.</div>' +
+      '<textarea class="sf-input card" maxlength="300" data-text placeholder="Contoh: hujan lebat, lambat 10 minit">' + esc(t.note) + '</textarea></div>';
+    top.querySelector('[data-cancel]').onclick = function () { state.page = ''; render(); };
+    top.querySelector('[data-save]').onclick = function () {
       t.note = app.querySelector('[data-text]').value.replace(/\s+/g, ' ').trim().slice(0, 300);
       enqueue({ action: 'note', data: { date: state.data.date, trip: t.key, text: t.note } }); saveJson(KEY_DATA, state.data);
-      state.noting = false; buzz(); toast('Nota disimpan'); render();
+      state.page = ''; buzz(); toast('Nota disimpan'); render();
     };
   }
 
   function logout(expired) {
     [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_QUEUE].forEach(function (k) { localStorage.removeItem(k); });
-    state = { token: '', driver: null, data: null, trip: '', sorting: null, noting: false, open: '', showDone: false };
+    state = { token: '', driver: null, data: null, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
 
@@ -262,9 +320,11 @@
       { key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', ordered: false, note: '', students: [
         { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 1, Jalan 3/51, Seksyen 3', area: 'Seksyen 3, Jln 3/51', parent: 'Puan Contoh', phones: ['60100000001'], notes: 'Tunggu depan pagar', status: '', baru: false },
         { id: 'D2', name: 'Siti Nur Aisyah', kelas: 'Tingkatan 2', school: 'SMK Jalan 3', from: 'Transit Flat PKNS (Seksyen 3)', to: 'SMK Jalan 3', address: '', parent: 'Encik Contoh', phones: ['60100000002', '60100000003'], notes: 'Alahan kacang', status: '', baru: false },
-        { id: 'D3', name: 'Danish Iskandar', kelas: 'Darjah 1', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 9, Jalan 3/6K, Seksyen 3', area: 'Seksyen 3, Jln 3/6K', parent: 'Puan Demo', phones: ['60100000004'], notes: '', status: '', baru: true }].concat(['Hana Sofea', 'Irfan Haikal', 'Nur Iman', 'Adam Rayyan', 'Aisyah Humaira', 'Luqman Hakim', 'Zara Alya', 'Harith Danish', 'Qistina Sofia', 'Rayyan Iskandar'].map(function (n, k) { return { id: 'E' + k, name: n, kelas: 'Darjah ' + (k % 6 + 1), school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No ' + (k + 10) + ', Jalan 3/' + (40 + k) + ', Seksyen 3', area: 'Seksyen 3, Jln 3/' + (40 + k), parent: 'Penjaga ' + (k + 1), phones: ['6010000010' + k], notes: k === 3 ? 'Asma, bawa inhaler' : '', status: '', baru: false }; })) },
+        { id: 'D3', name: 'Danish Iskandar', kelas: 'Darjah 1', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 9, Jalan 3/6K, Seksyen 3', area: 'Seksyen 3, Jln 3/6K', parent: 'Puan Demo', phones: ['60100000004'], notes: '', status: '', baru: true }
+      ].concat(['Hana Sofea', 'Irfan Haikal', 'Nur Iman', 'Adam Rayyan', 'Aisyah Humaira', 'Luqman Hakim', 'Zara Alya', 'Harith Danish', 'Qistina Sofia', 'Rayyan Iskandar'].map(function (n, k) {
+        return { id: 'E' + k, name: n, kelas: 'Darjah ' + (k % 6 + 1), school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No ' + (k + 10) + ', Jalan 3/' + (40 + k) + ', Seksyen 3', area: 'Seksyen 3, Jln 3/' + (40 + k), parent: 'Penjaga ' + (k + 1), phones: ['6010000010' + k], notes: k === 3 ? 'Asma, bawa inhaler' : '', status: '', baru: false }; })) },
       { key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', ordered: false, note: '', students: [
-        { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'SK Jalan 3', to: 'Rumah', address: 'No 1, Jalan 3/51, Seksyen 3', parent: 'Puan Contoh', phones: ['60100000001'], notes: '', status: '', baru: false }] }] };
+        { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'SK Jalan 3', to: 'Rumah', address: 'No 1, Jalan 3/51, Seksyen 3', area: 'Seksyen 3, Jln 3/51', parent: 'Puan Contoh', phones: ['60100000001'], notes: '', status: '', baru: false }] }] };
     var res;
     if (action === 'login') res = data.pin === '1234' ? { ok: true, token: 'demo', driver: { name: 'Demo Pemandu', van: 'WA 2438 U' } } : { ok: false, error: 'BAD_LOGIN' };
     else if (action === 'today') res = { ok: true, date: today(), driver: { name: 'Demo Pemandu', van: 'WA 2438 U' }, trips: JSON.parse(JSON.stringify(db.trips)) };
