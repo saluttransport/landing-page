@@ -5,7 +5,7 @@
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_QUEUE = 'salutStaff.queue';
   var app = document.getElementById('app'), toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]'), chipEl = document.querySelector('[data-vanchip]');
-  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), trip: '', sorting: null, noting: false };
+  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), trip: '', sorting: null, noting: false, open: '', showDone: false };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
 
   // ---------- small helpers ----------
@@ -139,48 +139,75 @@
     app.innerHTML = html;
     app.querySelector('[data-refresh]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
     app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Staff?')) logout(); };
-    app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { buzz(); state.trip = b.getAttribute('data-trip'); render(); window.scrollTo(0, 0); }; });
+    app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { buzz(); state.trip = b.getAttribute('data-trip'); state.open = ''; state.showDone = false; render(); window.scrollTo(0, 0); }; });
   }
 
+  // One short row per pupil; tap opens the details. Pupils already Sampai / Tak datang move to a folded "Selesai"
+  // group at the bottom, so the list gets shorter as the trip goes on (owner 11 Dec 2026: cards were too long).
+  function place(t, s) {
+    var p = t.leg === 'Pergi' ? s.from : s.to;
+    return p === 'Rumah' ? 'Rumah' + (s.area ? ' · ' + s.area.split(', ').pop() : '') : p;
+  }
   function renderTrip(t) {
     var c = counts(t), pct = c.all ? Math.round(c.done / c.all * 100) : 0;
-    var html = '<div class="fade-in"><div class="sf-head"><button class="sf-link" data-back>' + I.back + 'Perjalanan</button><span class="sf-muted">' + pct + '% selesai</span></div>' +
-      '<h1 class="sf-large" style="font-size:30px">' + esc(tripTitle(t)) + '</h1><div class="sf-progress"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="sf-stats"><div class="sf-stat glass"><b>' + (c.naik + c.sampai) + '</b><span>Naik</span></div><div class="sf-stat glass"><b>' + c.sampai + '</b><span>Sampai</span></div>' +
-      '<div class="sf-stat glass"><b>' + c.tak + '</b><span>Tak datang</span></div><div class="sf-stat glass"><b>' + (c.all - c.done - c.naik) + '</b><span>Belum</span></div></div>';
-    if (!t.ordered && t.students.length > 1) html += '<div class="sf-muted" style="margin:0 4px 12px">Susunan ikut kawasan. Tekan <b>Susun</b> di bawah untuk ikut jalan anda.</div>';
-    t.students.forEach(function (s, i) {
-      var cls = s.status === 'Tak datang' ? ' is-absent' : (s.status === 'Sampai' ? ' is-done' : '');
-      var fromRow = '<div>' + (t.leg === 'Pergi' ? I.pin : I.flag) + '<span><b>' + (t.leg === 'Pergi' ? 'Ambil: ' : 'Dari: ') + '</b>' + esc(s.from) + (t.leg === 'Pergi' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
-      var toRow = '<div>' + (t.leg === 'Pergi' ? I.flag : I.pin) + '<span><b>' + (t.leg === 'Pergi' ? 'Ke: ' : 'Hantar: ') + '</b>' + esc(s.to) + (t.leg === 'Balik' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
-      html += '<div class="sf-kid glass' + cls + '"><div class="sf-kid-top"><div class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '<em>' + (i + 1) + '</em></div>' +
-        '<div style="min-width:0"><div class="sf-name">' + esc(s.name) + (s.baru ? ' <span class="sf-pill new">Baru</span>' : '') + '</div><div class="sf-small">' + esc([s.kelas, s.school].filter(Boolean).join(' · ')) + '</div></div></div>' +
-        '<div class="sf-route">' + fromRow + toRow + '</div>' +
-        (s.notes ? '<div class="sf-note">' + I.warn + '<span>' + esc(s.notes) + '</span></div>' : '') + actions(s) + contact(s) + '</div>';
-    });
+    var todo = [], done = [];
+    t.students.forEach(function (s, i) { s._n = i + 1; (s.status === 'Sampai' || s.status === 'Tak datang' ? done : todo).push(s); });
+    var html = '<div class="fade-in"><div class="sf-head"><button class="sf-link" data-back>' + I.back + 'Perjalanan</button><span class="sf-muted">' + c.done + '/' + c.all + ' selesai</span></div>' +
+      '<h1 class="sf-large" style="font-size:28px">' + esc(tripTitle(t)) + '</h1><div class="sf-progress"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="sf-pills" style="margin:8px 2px 14px"><span class="sf-pill">Belum ' + (c.all - c.done - c.naik) + '</span><span class="sf-pill ok">Dalam van ' + c.naik + '</span>' +
+      '<span class="sf-pill blue">Sampai ' + c.sampai + '</span><span class="sf-pill no">Tak datang ' + c.tak + '</span></div>';
+    if (!t.ordered && t.students.length > 1) html += '<div class="sf-muted" style="margin:-4px 4px 10px">Susunan ikut kawasan. Tekan <b>Susun</b> untuk ikut jalan anda.</div>';
+    if (!todo.length) html += '<div class="sf-empty glass">' + I.check + ' Semua pelajar selesai untuk perjalanan ini.</div>';
+    html += '<div class="sf-list glass">' + todo.map(function (s) { return row(t, s); }).join('') + '</div>';
+    if (done.length) {
+      html += '<button class="sf-donehead press" data-showdone>' + (state.showDone ? I.up : I.down) + 'Selesai (' + done.length + ')</button>';
+      if (state.showDone) html += '<div class="sf-list glass">' + done.map(function (s) { return row(t, s); }).join('') + '</div>';
+    }
     html += '<div class="sf-notecard glass"><div class="sf-head"><b>Nota perjalanan</b><button class="sf-link" data-note>' + (t.note ? 'Ubah' : 'Tulis') + '</button></div>' +
       (t.note ? '<div style="margin-top:6px">' + esc(t.note) + '</div>' : '<div class="sf-muted" style="margin-top:4px">Contoh: hujan lebat, lambat 10 minit.</div>') + '</div></div>';
     html += '<div class="sf-dock glass"><button class="press" data-sort>' + I.sort + 'Susun</button><button class="press main" data-note2>' + I.note + 'Nota</button></div>';
     app.innerHTML = html;
-    app.querySelector('[data-back]').onclick = function () { buzz(); state.trip = ''; render(); };
+    app.querySelector('[data-back]').onclick = function () { buzz(); state.trip = ''; state.open = ''; render(); };
     app.querySelector('[data-sort]').onclick = function () { buzz(); state.sorting = t.students.map(function (s) { return { id: s.id, name: s.name }; }); render(); window.scrollTo(0, 0); };
     app.querySelector('[data-note]').onclick = app.querySelector('[data-note2]').onclick = function () { buzz(); state.noting = true; render(); window.scrollTo(0, 0); };
+    var sd = app.querySelector('[data-showdone]'); if (sd) sd.onclick = function () { state.showDone = !state.showDone; keepScroll(); };
+    app.querySelectorAll('[data-open]').forEach(function (r) { r.onclick = function (e) { if (e.target.closest('button,a')) return; var id = r.getAttribute('data-open'); state.open = state.open === id ? '' : id; keepScroll(); }; });
     app.querySelectorAll('[data-mark]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-id'), status = b.getAttribute('data-mark'), s = findStudent(t.key, id);
         if (status === '' && !confirm('Batalkan tanda untuk ' + s.name + '?')) return;
-        buzz(); s.status = status; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: id, status: status } });
-        saveJson(KEY_DATA, state.data); var y = window.scrollY; render(); window.scrollTo(0, y);
+        buzz(); s.status = status; if (status === 'Sampai' || status === 'Tak datang') state.open = '';
+        enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: id, status: status } });
+        saveJson(KEY_DATA, state.data); keepScroll();
       };
     });
   }
+  function keepScroll() { var y = window.scrollY; render(); window.scrollTo(0, y); }
 
+  function row(t, s) {
+    var open = state.open === s.id, st = s.status, id = esc(s.id);
+    var quick = st === '' ? '<button class="sf-quick naik press" data-mark="Naik" data-id="' + id + '">' + I.check + 'Naik</button>'
+      : st === 'Naik' ? '<button class="sf-quick sampai press" data-mark="Sampai" data-id="' + id + '">' + I.flag + 'Sampai</button>'
+      : st === 'Sampai' ? '<span class="sf-badge ok">' + I.check + 'Sampai' + (s.sampaiAt ? ' ' + esc(s.sampaiAt) : '') + '</span>'
+      : '<span class="sf-badge no">' + I.x + 'Tak datang</span>';
+    var html = '<div class="sf-row' + (open ? ' is-open' : '') + (st === 'Tak datang' ? ' is-absent' : '') + '" data-open="' + id + '">' +
+      '<div class="sf-av sm" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '<em>' + s._n + '</em></div>' +
+      '<div class="sf-rmain"><div class="sf-name">' + esc(s.name) + (s.notes ? ' <span class="sf-warn" title="Ada nota">' + I.warn + '</span>' : '') + (s.baru ? ' <span class="sf-pill new">Baru</span>' : '') + '</div>' +
+      '<div class="sf-small">' + (st === 'Naik' ? '<b class="sf-in">Dalam van · </b>' : '') + esc(place(t, s)) + '</div></div>' + quick + '</div>';
+    if (open) {
+      var fromRow = '<div>' + (t.leg === 'Pergi' ? I.pin : I.flag) + '<span><b>' + (t.leg === 'Pergi' ? 'Ambil: ' : 'Dari: ') + '</b>' + esc(s.from) + (t.leg === 'Pergi' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
+      var toRow = '<div>' + (t.leg === 'Pergi' ? I.flag : I.pin) + '<span><b>' + (t.leg === 'Pergi' ? 'Ke: ' : 'Hantar: ') + '</b>' + esc(s.to) + (t.leg === 'Balik' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
+      html += '<div class="sf-detail"><div class="sf-small">' + esc([s.kelas, s.school].filter(Boolean).join(' · ')) + '</div><div class="sf-route">' + fromRow + toRow + '</div>' +
+        (s.notes ? '<div class="sf-note">' + I.warn + '<span>' + esc(s.notes) + '</span></div>' : '') + actions(s) + contact(s) + '</div>';
+    }
+    return html;
+  }
+
+  // Inside the opened row: the less common buttons (the next step is already on the row itself).
   function actions(s) {
     var id = esc(s.id);
-    if (s.status === 'Naik') return '<div class="sf-state ok">' + I.check + 'Sudah naik</div><div class="sf-acts"><button class="sf-act sampai press" data-mark="Sampai" data-id="' + id + '">' + I.flag + 'Sampai</button><button class="sf-act batal press" data-mark="" data-id="' + id + '">Batal</button></div>';
-    if (s.status === 'Sampai') return '<div class="sf-state ok">' + I.check + 'Sudah sampai</div><div class="sf-acts"><button class="sf-act batal full press" data-mark="" data-id="' + id + '">Batal</button></div>';
-    if (s.status === 'Tak datang') return '<div class="sf-state no">' + I.x + 'Tak datang</div><div class="sf-acts"><button class="sf-act batal full press" data-mark="" data-id="' + id + '">Batal</button></div>';
-    return '<div class="sf-acts"><button class="sf-act naik press" data-mark="Naik" data-id="' + id + '">' + I.check + 'Naik</button><button class="sf-act tak press" data-mark="Tak datang" data-id="' + id + '">' + I.x + 'Tak datang</button></div>';
+    if (s.status === '') return '<div class="sf-acts"><button class="sf-act tak press full" data-mark="Tak datang" data-id="' + id + '">' + I.x + 'Tak datang</button></div>';
+    return '<div class="sf-acts"><button class="sf-act batal press full" data-mark="" data-id="' + id + '">Batal tanda (' + esc(s.status) + ')</button></div>';
   }
 
   function contact(s) {
@@ -225,7 +252,7 @@
 
   function logout(expired) {
     [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_QUEUE].forEach(function (k) { localStorage.removeItem(k); });
-    state = { token: '', driver: null, data: null, trip: '', sorting: null, noting: false };
+    state = { token: '', driver: null, data: null, trip: '', sorting: null, noting: false, open: '', showDone: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
 
@@ -233,9 +260,9 @@
   function demoApi(action, data) {
     var db = demoApi.db = demoApi.db || { trips: [
       { key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', ordered: false, note: '', students: [
-        { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 1, Jalan 3/51, Seksyen 3', parent: 'Puan Contoh', phones: ['60100000001'], notes: 'Tunggu depan pagar', status: '', baru: false },
+        { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 1, Jalan 3/51, Seksyen 3', area: 'Seksyen 3, Jln 3/51', parent: 'Puan Contoh', phones: ['60100000001'], notes: 'Tunggu depan pagar', status: '', baru: false },
         { id: 'D2', name: 'Siti Nur Aisyah', kelas: 'Tingkatan 2', school: 'SMK Jalan 3', from: 'Transit Flat PKNS (Seksyen 3)', to: 'SMK Jalan 3', address: '', parent: 'Encik Contoh', phones: ['60100000002', '60100000003'], notes: 'Alahan kacang', status: '', baru: false },
-        { id: 'D3', name: 'Danish Iskandar', kelas: 'Darjah 1', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 9, Jalan 3/6K, Seksyen 3', parent: 'Puan Demo', phones: ['60100000004'], notes: '', status: '', baru: true }] },
+        { id: 'D3', name: 'Danish Iskandar', kelas: 'Darjah 1', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 9, Jalan 3/6K, Seksyen 3', area: 'Seksyen 3, Jln 3/6K', parent: 'Puan Demo', phones: ['60100000004'], notes: '', status: '', baru: true }].concat(['Hana Sofea', 'Irfan Haikal', 'Nur Iman', 'Adam Rayyan', 'Aisyah Humaira', 'Luqman Hakim', 'Zara Alya', 'Harith Danish', 'Qistina Sofia', 'Rayyan Iskandar'].map(function (n, k) { return { id: 'E' + k, name: n, kelas: 'Darjah ' + (k % 6 + 1), school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No ' + (k + 10) + ', Jalan 3/' + (40 + k) + ', Seksyen 3', area: 'Seksyen 3, Jln 3/' + (40 + k), parent: 'Penjaga ' + (k + 1), phones: ['6010000010' + k], notes: k === 3 ? 'Asma, bawa inhaler' : '', status: '', baru: false }; })) },
       { key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', ordered: false, note: '', students: [
         { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'SK Jalan 3', to: 'Rumah', address: 'No 1, Jalan 3/51, Seksyen 3', parent: 'Puan Contoh', phones: ['60100000001'], notes: '', status: '', baru: false }] }] };
     var res;

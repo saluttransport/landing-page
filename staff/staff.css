@@ -149,3 +149,28 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 textarea.sf-input { min-height: 130px; resize: vertical; font-size: 16px; }
 .sf-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 11px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; z-index: 40; max-width: 90vw; }
 .sf-empty { border-radius: var(--r-lg); padding: 22px; text-align: center; color: var(--muted); }
+
+/* compact pupil list (owner 11 Dec 2026: cards too long for 13 pupils) */
+.sf-list { border-radius: var(--r-lg); padding: 4px 0; margin: 0 0 12px; overflow: hidden; }
+.sf-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; }
+.sf-row + .sf-row, .sf-detail + .sf-row { border-top: 1px solid rgba(127, 144, 157, .18); }
+.sf-row.is-open { background: rgba(127, 144, 157, .08); }
+.sf-row.is-absent .sf-rmain { opacity: .55; }
+.sf-av.sm { width: 38px; height: 38px; font-size: 14px; }
+.sf-av.sm em { min-width: 19px; height: 19px; font-size: 10px; right: -5px; bottom: -5px; }
+.sf-rmain { flex: 1; min-width: 0; }
+.sf-rmain .sf-name { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-rmain .sf-small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-warn svg { width: 15px; height: 15px; color: #b7791f; vertical-align: -2px; }
+.sf-in { color: var(--ok); font-weight: 700; }
+.sf-quick { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 999px; padding: 10px 14px; font-weight: 750; font-size: 14.5px; cursor: pointer; flex: none; color: #fff; }
+.sf-quick svg { width: 17px; height: 17px; }
+.sf-quick.naik { background: var(--ok); } .sf-quick.sampai { background: var(--blue); }
+.sf-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; flex: none; }
+.sf-badge svg { width: 16px; height: 16px; }
+.sf-badge.ok { color: var(--ok); } .sf-badge.no { color: var(--no); }
+.sf-detail { padding: 0 12px 12px 62px; background: rgba(127, 144, 157, .08); }
+.sf-detail .sf-route { margin-top: 6px; }
+.sf-detail .sf-acts { grid-template-columns: 1fr; margin-top: 10px; }
+.sf-donehead { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: var(--muted); font-weight: 700; font-size: 14px; padding: 6px 6px 10px; cursor: pointer; }
+.sf-donehead svg { width: 18px; height: 18px; }
