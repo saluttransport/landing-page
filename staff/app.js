@@ -101,7 +101,7 @@
 
   function renderLogin(err) {
     chipEl.innerHTML = '';
-    app.innerHTML = '<div class="sf-login glass fade-in"><div class="sf-logo"><img src="/assets/logo-128.png" alt=""></div><h1>Salut Staff</h1>' +
+    app.innerHTML = '<div class="sf-login glass fade-in"><div class="sf-loginmark"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="64" height="64"></span><span class="sf-wordmark big" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span></div><h1>Staff</h1>' +
       '<div class="sf-muted">Log masuk dengan telefon dan PIN daripada admin.</div><form data-login>' +
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
       '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
