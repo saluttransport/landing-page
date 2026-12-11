@@ -1,6 +1,6 @@
 {
-  "name": "Salut Staff",
-  "short_name": "Salut Staff",
+  "name": "Salut Driver",
+  "short_name": "Salut Driver",
   "description": "App pemandu Salut Transport",
   "start_url": "/staff/",
   "scope": "/staff/",
