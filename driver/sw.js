@@ -1,6 +1,6 @@
 // Salut Staff service worker: keeps the app screens on the phone so it opens with a weak signal.
 // Only the app files are cached. /api/staff (pupil data) is never cached here; the app keeps its own copy.
-var CACHE = 'salut-staff-v49';
+var CACHE = 'salut-staff-v50';
 var FILES = ['/driver/', '/driver/app.js', '/driver/staff.css', '/driver/manifest.webmanifest', '/driver/icon-192.png', '/assets/logo-128.png'];
 
 self.addEventListener('install', function (e) {
@@ -22,4 +22,20 @@ self.addEventListener('fetch', function (e) {
     var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
     return res;
   }).catch(function () { return caches.match(e.request).then(function (hit) { return hit || caches.match('/driver/'); }); }));
+});
+
+// Admin notifications (owner 13 Dec 2026): a pupil Tak datang, a trip ended. Tapping one opens the app.
+self.addEventListener('push', function (e) {
+  var m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'Salut Driver', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'Salut Driver', {
+    body: m.body || '', tag: m.tag || undefined, icon: '/driver/icon-192.png', badge: '/driver/icon-192.png', data: { url: m.url || '/driver/' }
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || '/driver/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) if (list[i].url.indexOf('/driver/') >= 0 && 'focus' in list[i]) return list[i].focus();
+    return self.clients.openWindow(url);
+  }));
 });

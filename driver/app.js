@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.4';
+  var VERSION = '2.5';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -46,6 +46,7 @@
   }
   // Haptic tap: Android only. iPhone does not let web apps vibrate (tried the iOS 18 switch trick, it did not work on
   // the owner's iPhone, 13 Dec 2026), so the Getaran setting is hidden there; the marking sound confirms instead.
+  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function canBuzz() { return !!navigator.vibrate; }
   function buzz() { if (SET.haptic && navigator.vibrate) navigator.vibrate(12); }
   // Sound when a pupil is marked (owner 13 Dec 2026, off by default). Owner's choice: Naik = set B "Kayu" (a soft
@@ -110,6 +111,32 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 120000) showLock();
   });
+  // ---------- Admin notifications (owner 13 Dec 2026): Tak datang and trip end, sent by the server as Web Push ----------
+  var VAPID = 'BI7zwtaFTA1ZWUv5y2D7JQMbrj21uKDSNnj_qijaSKAdpkKMDvwPNr7t_-pxSjioRQEd9QKRCk63f9kaQUcYZ5Q';
+  var KEY_PUSH = 'salutStaff.push';
+  var PUSH = Object.assign({ absent: false, finish: false }, readJson(KEY_PUSH) || {});
+  function canPush() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function pushNote() {
+    if (canPush()) return '';
+    return IOS ? 'Untuk notifikasi di iPhone, buka app dari ikon di skrin utama (Add to Home Screen), iOS 16.4 ke atas.' : 'Telefon atau browser ini tidak menyokong notifikasi.';
+  }
+  function setPush(kind, on) {
+    var want = Object.assign({}, PUSH); want[kind] = on;
+    var any = want.absent || want.finish;
+    return navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        if (!any) return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return api('pushsub', { off: true, sub: sub ? sub.toJSON() : {} }); });
+        var ask = Notification.permission === 'granted' ? Promise.resolve('granted') : Notification.requestPermission();
+        return ask.then(function (perm) {
+          if (perm !== 'granted') throw new Error('DENIED');
+          return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(VAPID) });
+        }).then(function (s2) { return api('pushsub', { sub: s2.toJSON(), absent: want.absent, finish: want.finish }); });
+      });
+    }).then(function (res) {
+      if (!res || !res.ok) throw new Error(res && res.error || 'FAIL');
+      PUSH = want; saveJson(KEY_PUSH, PUSH);
+    });
+  }
   function greet() { var h = new Date().getHours(); return h < 12 ? 'Selamat pagi' : h < 14 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'; }
   function firstName(n) { return String(n || '').split(' ')[0]; }
   var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
@@ -555,6 +582,14 @@
       setTimeout(saveSet, k === 'text' ? 260 : 120);
     }; });
     app.querySelector('[data-pin]').onclick = function () { buzz(); changePin(); };
+    app.querySelectorAll('[data-push]').forEach(function (b) { b.onclick = function () {
+      var kind = b.getAttribute('data-push'), sw = b.querySelector('.sf-switch'), on = !PUSH[kind];
+      if (b.busy) return; b.busy = true; buzz(); sw.classList.toggle('on', on);
+      setPush(kind, on).then(function () { toast(on ? 'Notifikasi dihidupkan' : 'Notifikasi dimatikan'); }, function (e) {
+        sw.classList.toggle('on', !on);
+        toast(e && e.message === 'DENIED' ? 'Notifikasi disekat. Benarkan dalam Settings telefon.' : 'Tidak berjaya. Cuba lagi.');
+      }).then(function () { b.busy = false; });
+    }; });
   }
 
   function seg(key, opts) {
@@ -571,7 +606,12 @@
       (canBuzz() ? '<button class="sf-item press" data-set="haptic"><span class="k">Getaran bila tekan</span><span class="sf-switch' + (SET.haptic ? ' on' : '') + '"><i></i></span></button>' : '') +
       '<button class="sf-item press" data-set="sound"><span class="k">Bunyi bila tanda pelajar</span><span class="sf-switch' + (SET.sound ? ' on' : '') + '"><i></i></span></button>' +
       (canLock() ? '<button class="sf-item press" data-set="lock"><span class="k">Kunci dengan Face ID / cap jari</span><span class="sf-switch' + (lockOn() ? ' on' : '') + '"><i></i></span></button>' : '') +
-      '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>';
+      '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>' +
+      (isAdmin() ? '<div class="sf-section">Notifikasi admin</div><div class="sf-group card sf-settings">' +
+        (pushNote() ? '<div class="sf-setrow"><div class="sf-muted" style="margin:0">' + esc(pushNote()) + '</div></div>' :
+        '<button class="sf-item press" data-push="absent"><span class="k">Pelajar tak datang</span><span class="sf-switch' + (PUSH.absent ? ' on' : '') + '"><i></i></span></button>' +
+        '<button class="sf-item press" data-push="finish"><span class="k">Perjalanan tamat</span><span class="sf-switch' + (PUSH.finish ? ' on' : '') + '"><i></i></span></button>') +
+        '</div>' : '');
   }
   function changePin() {
     var f = function (id, label) { return '<div class="sf-field"><label for="' + id + '">' + label + '</label><input class="sf-input sf-pin" id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••"></div>'; };
@@ -823,6 +863,7 @@
     else if (action === 'students') res = me.admin ? { ok: true, date: today(), students: db.trips[0].students.map(function (s) { var b = db.trips[1].students.filter(function (x) { return x.id === s.id; })[0];
       return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, area: s.area, legs: [{ leg: 'Pergi', van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'today') res = { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
+    else if (action === 'pushsub') res = me.admin ? { ok: true } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'pin') res = data.oldPin === '1234' || data.oldPin === '9999' || data.oldPin === '5555' ? (/^(\d)\1{3}$/.test(data.newPin) || data.newPin === '1234' ? { ok: false, error: 'WEAK_PIN' } : { ok: true }) : { ok: false, error: 'WRONG_PIN' };
     else if (action === 'mark') { db.trips.forEach(function (t) { if (t.key === data.trip) t.students.forEach(function (s) { if (s.id === data.studentId) s.status = data.status; }); }); res = { ok: true }; }
     else if (action === 'order') { var t = db.trips.filter(function (x) { return x.key === data.trip; })[0], pos = {}; data.ids.forEach(function (id, i) { pos[id] = i; }); t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.ordered = true; res = { ok: true }; }
