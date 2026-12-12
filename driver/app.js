@@ -448,7 +448,7 @@
       closeSheet(); toast('Perjalanan ditamatkan'); state.trip = ''; render('in'); window.scrollTo(0, 0);
     }
     function names(list) {
-      return '<div class="sf-group card" style="margin-top:10px">' + list.map(function (s) { return '<div class="sf-item"><div class="sf-av" style="width:34px;height:34px;font-size:12.5px;background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div class="k"><div class="sf-name">' + esc(s.name) + '</div><div class="sf-small">' + esc(place(t, s)) + '</div></div></div>'; }).join('') + '</div>';
+      return '<div class="sf-group card" style="margin-top:10px;max-height:38vh;overflow:auto">' + list.map(function (s) { return '<div class="sf-item"><div class="sf-av" style="width:34px;height:34px;font-size:12.5px;background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div class="k"><div class="sf-name">' + esc(s.name) + '</div><div class="sf-small">' + esc(place(t, s)) + '</div></div></div>'; }).join('') + '</div>';
     }
     // Nothing marked at all: the trip has not started, so it cannot be ended (owner 12 Dec 2026)
     if (t.students.length && unmarked.length === t.students.length) {
