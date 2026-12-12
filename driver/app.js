@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.3.3';
+  var VERSION = '2.3.4';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -47,18 +47,17 @@
   // Haptic tap. Android: the vibration API. iPhone (iOS 18+): web pages cannot vibrate, but toggling a hidden iOS
   // "switch" checkbox gives the same light tap the system switches give (owner 13 Dec 2026).
   var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var tapLabel = null;
   function canBuzz() { return !!navigator.vibrate || IOS; }
   function buzz() {
     if (!SET.haptic) return;
     if (navigator.vibrate) { navigator.vibrate(12); return; }
     if (!IOS) return;
-    if (!tapLabel) {
-      tapLabel = document.createElement('label'); tapLabel.setAttribute('aria-hidden', 'true');
-      tapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
-      tapLabel.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(tapLabel);
-    }
-    tapLabel.click();
+    try {
+      var lb = document.createElement('label'), cb = document.createElement('input');
+      lb.setAttribute('aria-hidden', 'true'); lb.style.display = 'none';
+      cb.type = 'checkbox'; cb.setAttribute('switch', ''); lb.appendChild(cb);
+      document.head.appendChild(lb); lb.click(); document.head.removeChild(lb);
+    } catch (e) { /* no haptics */ }
   }
   // Sound when a pupil is marked (owner 13 Dec 2026, off by default). Owner's choice: Naik = set B "Kayu" (a soft
   // marimba note); Sampai = set C "Loceng" two rising glass bells; Tak datang = set C one low bell. Made with Web Audio, no sound files.
@@ -242,18 +241,22 @@
   // ---------- Back (owner 13 Dec 2026): the top-left button, a swipe from the left edge, and Android's back ----------
   // Every page with a back/Batal button keeps one history entry on top, so Android's back button or gesture (and any
   // browser back) returns to the page before instead of closing the app.
-  var backSkip = false, lastPop = 0;
+  // One history entry per level, so a swipe back from Nota lands on the pupil list, not on Hari ini (owner 13 Dec 2026).
+  // Level 0 = a tab, 1 = a trip or Tetapan, 2 = Nota or Susun laluan inside a trip.
+  var backSkip = 0;
   function backBtn() { return state.token ? top.querySelector('[data-back], [data-cancel]') : null; }
+  function level() { if (!state.token || !backBtn()) return 0; return state.sorting || (state.page === 'note' && state.trip) ? 2 : 1; }
+  function histLevel() { return (history.state && history.state.d) || 0; }
   function syncBack() {
-    var sub = !!(history.state && history.state.sub);
-    if (backBtn() && !sub) history.pushState({ sub: 1 }, '');
-    else if (!backBtn() && sub) { backSkip = true; history.back(); }
+    var want = level(), have = histLevel();
+    while (have < want) { have++; history.pushState({ sub: 1, d: have }, ''); }
+    if (have > want) { backSkip++; history.go(want - have); }
   }
   window.addEventListener('popstate', function () {
-    lastPop = Date.now();
-    if (backSkip) { backSkip = false; return; }
-    if (document.querySelector('[data-sheet]')) { closeSheet(); if (backBtn()) history.pushState({ sub: 1 }, ''); return; }
-    var b = backBtn(); if (b) b.click();
+    if (backSkip) { backSkip--; return; }
+    if (document.querySelector('[data-sheet]')) { closeSheet(); syncBack(); return; }
+    var guard = 3;
+    while (level() > histLevel() && guard--) { var b = backBtn(); if (!b) break; b.click(); }
   });
   // Tap anywhere outside a text box to close the keyboard (owner 13 Dec 2026)
   document.addEventListener('pointerdown', function (e) {
@@ -584,8 +587,16 @@
     var sd = app.querySelector('[data-showdone]'); if (sd) sd.onclick = function () { state.showDone = !state.showDone; keepScroll(); };
     var fb = app.querySelector('[data-finish]'); if (fb) fb.onclick = function () { buzz(); finishTrip(t); };
     var ab = app.querySelector('[data-allarrive]'); if (ab) ab.onclick = function () {
-      var list = t.students.filter(function (s) { return s.status === 'Naik'; });
-      buzz(); chime('Sampai'); list.forEach(function (s) { s.status = 'Sampai'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Sampai' } }); });
+      var list = t.students.filter(function (s) { return s.status === 'Naik'; }), left = t.students.filter(function (s) { return !s.status; });
+      buzz();
+      // Pupils not marked yet: ask first (owner 13 Dec 2026)
+      if (left.length && !ab.confirmed) {
+        return sheet('Masih ada ' + left.length + ' pelajar belum ditanda',
+          '<div class="sf-muted" style="margin:4px 0 12px">' + left.slice(0, 8).map(function (s) { return esc(s.name); }).join('<br>') + (left.length > 8 ? '<br>… dan ' + (left.length - 8) + ' lagi' : '') +
+          '<br><br>Hanya ' + list.length + ' pelajar dalam van akan ditanda Sampai. Yang belum ditanda tidak berubah.</div>',
+          [['Kembali', closeSheet, 'sec'], ['Teruskan', function () { closeSheet(); ab.confirmed = true; ab.onclick(); ab.confirmed = false; }, 'main']]);
+      }
+      chime('Sampai'); list.forEach(function (s) { s.status = 'Sampai'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Sampai' } }); });
       saveJson(KEY_DATA, state.data); keepScroll();
       toast(list.length + ' pelajar: Sampai', function () {
         list.forEach(function (s) { s.status = 'Naik'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Naik' } }); });
