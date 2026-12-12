@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.0';
+  var VERSION = '2.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -26,7 +26,25 @@
     if (undoFn) toastEl.querySelector('.sf-undo').onclick = function () { clearTimeout(toast.t); toastEl.hidden = true; buzz(); undoFn(); };
     toast.t = setTimeout(function () { toastEl.hidden = true; }, undoFn ? 5000 : 2400);
   }
-  function buzz() { if (navigator.vibrate) navigator.vibrate(12); }
+  // ---------- Tetapan (owner 13 Dec 2026): kept on this phone only ----------
+  var KEY_SET = 'salutStaff.settings';
+  var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, nav: 'both' }, readJson(KEY_SET) || {});
+  function saveSet() { saveJson(KEY_SET, SET); applySet(); }
+  // Theme: the stylesheet's dark-mode blocks are switched on (dark), off (light) or left to the phone (auto).
+  function applySet() {
+    document.documentElement.setAttribute('data-text', SET.text);
+    [].forEach.call(document.styleSheets, function (sh) {
+      var rules; try { rules = sh.cssRules; } catch (e) { return; }
+      [].forEach.call(rules || [], function (r) {
+        if (!r.media || !/prefers-color-scheme/.test(r.media.mediaText + (r.__orig || ''))) return;
+        if (!r.__orig) r.__orig = r.media.mediaText;
+        r.media.mediaText = SET.theme === 'dark' ? 'all' : SET.theme === 'light' ? 'not all' : r.__orig;
+      });
+    });
+    var dark = SET.theme === 'dark' || (SET.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  }
+  function buzz() { if (SET.haptic && navigator.vibrate) navigator.vibrate(12); }
   var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
   function niceDate(iso) { var p = String(iso || today()).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
   function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 14 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
@@ -35,7 +53,8 @@
   function avColor(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AV[h % AV.length]; }
   var ERR = { NOT_STARTED: 'Perjalanan belum dimulakan: tiada pelajar ditanda.', BAD_LOGIN: 'Nombor telefon atau PIN salah.', LOCKED: 'Terlalu banyak cubaan. Cuba lagi selepas 15 minit atau hubungi admin.',
     AUTH: 'Sila log masuk semula.', NO_TRIP: 'Perjalanan ini sudah berubah. Senarai dimuat semula.', NO_STUDENT: 'Pelajar ini sudah tiada dalam perjalanan ini. Senarai dimuat semula.',
-    NOT_CONFIGURED: 'Sistem belum disediakan. Hubungi admin.', NETWORK: 'Tiada sambungan internet.' };
+    NOT_CONFIGURED: 'Sistem belum disediakan. Hubungi admin.', NETWORK: 'Tiada sambungan internet.',
+    WRONG_PIN: 'PIN sekarang salah.', WEAK_PIN: 'PIN terlalu mudah (contoh 1111 atau 1234). Pilih PIN lain.', SAME_PIN: 'PIN baru sama dengan PIN sekarang.', BAD_PIN: 'PIN mesti 4 nombor.' };
 
   // Icons drawn for this app (simple strokes).
   var I = {
@@ -225,7 +244,8 @@
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
         if (!res.ok) return renderLogin(ERR[res.error] || 'Tidak dapat log masuk. Cuba lagi.');
-        state.token = res.token; state.driver = res.driver; state.tab = isAdmin() ? 'home' : 'today';   // Utama first for admins (owner 13 Dec 2026) localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
+        state.token = res.token; state.driver = res.driver; state.tab = isAdmin() ? 'home' : 'today';   // Utama first for admins (owner 13 Dec 2026)
+        localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
         render(); load();
       });
     });
@@ -391,6 +411,7 @@
     var d = state.driver || {};
     var html = '<div class="' + cls + '"><h1 class="sf-large">Profil</h1><div class="sf-sub">' + (d.admin && isDriver() ? 'Akaun pemandu & admin' : d.admin ? 'Akaun admin' : 'Akaun pemandu') + '</div>' +
       '<div class="sf-profile card"><div class="sf-av">' + esc(initials(d.name)) + '</div><div><b>' + esc(d.name) + '</b><span class="sf-vanchip" style="margin-top:6px">' + (isDriver() ? I.van + esc(d.van) + (d.admin ? ' · Admin' : '') : I.user + 'Admin') + '</span></div></div>' +
+      settingsHtml() +
       '<div class="sf-section">Aplikasi</div><div class="sf-group card">' +
       '<button class="sf-item press" data-reload><span class="ico" style="background:var(--teal)">' + I.refresh + '</span><span class="k">Muat semula senarai</span><span class="chev">' + I.chev + '</span></button>' +
       '<a class="sf-item press" href="https://wa.me/' + OFFICE_PHONE + '" target="_blank" rel="noopener"><span class="ico" style="background:#16a34a">' + I.help + '</span><span class="k">Bantuan: WhatsApp admin</span><span class="chev">' + I.chev + '</span></a>' +
@@ -399,6 +420,41 @@
     app.innerHTML = html;
     app.querySelector('[data-reload]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
     app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Driver?')) logout(); };
+    app.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () {
+      var k = b.getAttribute('data-set'), v = b.getAttribute('data-val');
+      SET[k] = k === 'haptic' ? !SET.haptic : v; saveSet(); buzz(); renderProfile('');
+    }; });
+    app.querySelector('[data-pin]').onclick = function () { buzz(); changePin(); };
+  }
+
+  function seg(key, opts) {
+    return '<div class="sf-seg" role="group">' + opts.map(function (o) {
+      return '<button type="button" class="press' + (SET[key] === o[0] ? ' on' : '') + '" data-set="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (SET[key] === o[0]) + '">' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function settingsHtml() {
+    return '<div class="sf-section">Tetapan</div><div class="sf-group card sf-settings">' +
+      '<div class="sf-setrow"><div class="k">Saiz tulisan</div>' + seg('text', [['normal', 'Biasa'], ['large', 'Besar'], ['xl', 'Paling besar']]) + '</div>' +
+      '<div class="sf-setrow"><div class="k">Tema</div>' + seg('theme', [['auto', 'Ikut telefon'], ['light', 'Cerah'], ['dark', 'Gelap']]) + '</div>' +
+      '<div class="sf-setrow"><div class="k">App navigasi</div>' + seg('nav', [['both', 'Dua-dua'], ['waze', 'Waze'], ['google', 'Google Maps']]) + '</div>' +
+      (navigator.vibrate ? '<button class="sf-item press" data-set="haptic"><span class="k">Getaran bila tekan</span><span class="sf-switch' + (SET.haptic ? ' on' : '') + '"><i></i></span></button>' : '') +
+      '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>';
+  }
+  function changePin() {
+    var f = function (id, label) { return '<div class="sf-field"><label for="' + id + '">' + label + '</label><input class="sf-input sf-pin" id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••"></div>'; };
+    sheet('Tukar PIN', f('pinOld', 'PIN sekarang') + f('pinNew', 'PIN baru (4 nombor)') + f('pinNew2', 'Taip PIN baru sekali lagi') + '<div class="sf-error" data-pinerr hidden></div>', [
+      ['Batal', closeSheet, 'sec'],
+      ['Simpan PIN', function () {
+        var o = document.getElementById('pinOld').value, n = document.getElementById('pinNew').value, n2 = document.getElementById('pinNew2').value, er = document.querySelector('[data-pinerr]');
+        var show = function (m) { er.textContent = m; er.hidden = false; };
+        if (!/^\d{4}$/.test(o) || !/^\d{4}$/.test(n)) return show('PIN mesti 4 nombor.');
+        if (n !== n2) return show('PIN baru tak sama. Taip semula.');
+        api('pin', { oldPin: o, newPin: n }).then(function (res) {
+          if (!res.ok) return show(ERR[res.error] || 'Tidak berjaya. Cuba lagi.');
+          closeSheet(); toast('PIN baru disimpan');
+        });
+      }, 'main']]);
+    setTimeout(function () { var x = document.getElementById('pinOld'); if (x) x.focus(); }, 250);
   }
 
   // One short row per pupil; tap opens the details. Pupils already Sampai / Tak datang fold into "Selesai" at the
@@ -533,7 +589,13 @@
   }
 
   // Waze / Google Maps to the pickup (Pergi) or drop-off (Balik): the home address, or the transit/school name.
-  function navLinks(t, s) {
+  function navPick(html) {
+    if (SET.nav === 'both') return html;
+    var keep = SET.nav === 'waze' ? /waze\.com/ : /google\.com\/maps/;
+    return html.replace(/<a class="nav press"[^>]*>.*?<\/a>/g, function (a) { return keep.test(a) ? a : ''; });
+  }
+  function navLinks(t, s) { return navPick(navLinksAll(t, s)); }
+  function navLinksAll(t, s) {
     // Pin from tab LOKASI (navLL "lat,lng") when the stop is a transit with a pin; otherwise a search text (owner 12 Dec 2026)
     var p = t.leg === 'Pergi' ? s.from : s.to;
     if (s.navLL) {
@@ -620,6 +682,7 @@
     else if (action === 'students') res = me.admin ? { ok: true, date: today(), students: db.trips[0].students.map(function (s) { var b = db.trips[1].students.filter(function (x) { return x.id === s.id; })[0];
       return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, area: s.area, legs: [{ leg: 'Pergi', van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'today') res = { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
+    else if (action === 'pin') res = data.oldPin === '1234' || data.oldPin === '9999' || data.oldPin === '5555' ? (/^(\d)\1{3}$/.test(data.newPin) || data.newPin === '1234' ? { ok: false, error: 'WEAK_PIN' } : { ok: true }) : { ok: false, error: 'WRONG_PIN' };
     else if (action === 'mark') { db.trips.forEach(function (t) { if (t.key === data.trip) t.students.forEach(function (s) { if (s.id === data.studentId) s.status = data.status; }); }); res = { ok: true }; }
     else if (action === 'order') { var t = db.trips.filter(function (x) { return x.key === data.trip; })[0], pos = {}; data.ids.forEach(function (id, i) { pos[id] = i; }); t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.ordered = true; res = { ok: true }; }
     else if (action === 'finish') { db.trips.forEach(function (t) { if (t.key === data.trip) t.finishedAt = data.undo ? '' : '07:15'; }); res = { ok: true }; }
@@ -629,6 +692,7 @@
 
   // ---------- start ----------
   if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/driver/sw.js', { scope: '/driver/' }).catch(function () {});
+  applySet();
   if (state.token && isAdmin()) state.tab = 'home';
   if (state.token) { render(); load(); flush(); } else renderLogin();
 })();

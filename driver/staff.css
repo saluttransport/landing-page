@@ -307,3 +307,16 @@ body.is-login .sf-loginmark { background: rgba(0, 0, 0, .18); }
 @media (prefers-reduced-motion: reduce) { .sf-glass.move { transition: none; animation: none; } }
 #app.sf-main:not(.no-tabs) { padding-bottom: calc(var(--tab-h) + 30px + max(10px, env(safe-area-inset-bottom))); }
 .sf-toast { bottom: calc(var(--tab-h) + 24px + max(10px, env(safe-area-inset-bottom))); }
+
+/* Tetapan (owner 13 Dec 2026) */
+.sf-setrow { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.sf-setrow .k { font-size: 15.5px; margin-bottom: 8px; }
+.sf-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--chip); }
+.sf-seg button { flex: 1; border: 0; background: none; padding: 9px 4px; border-radius: 9px; font-size: 13.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.sf-seg button.on { background: var(--navy); color: var(--yellow); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+.sf-switch { margin-left: auto; width: 48px; height: 28px; border-radius: 999px; background: var(--chip); position: relative; transition: background .2s; flex: none; }
+.sf-switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s; }
+.sf-switch.on { background: #16a34a; } .sf-switch.on i { transform: translateX(20px); }
+/* Text size: the page content grows; the top bar and tab bar keep their size */
+html[data-text="large"] #app.sf-main > * { zoom: 1.12; }
+html[data-text="xl"] #app.sf-main > * { zoom: 1.25; }
