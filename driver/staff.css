@@ -246,3 +246,8 @@ textarea.sf-input { min-height: 140px; resize: vertical; font-size: 16px; backgr
 .sf-search > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); }
 .sf-search .sf-input { padding-left: 44px; font-size: 16px; background: var(--card); }
 .sf-pill.live { background: rgba(15, 139, 141, .14); color: var(--teal); }
+
+/* Semua sampai + lewat mula (owner 12 Dec 2026) */
+.sf-allarrive { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; border: 0; border-radius: 14px; padding: 13px; margin: 0 0 12px; font-weight: 700; font-size: 15px; cursor: pointer; background: var(--blue); color: #fff; }
+.sf-late { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--amber-soft); color: #8a5a00; font-size: 14px; font-weight: 600; }
+.sf-late svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }

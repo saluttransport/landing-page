@@ -1,6 +1,6 @@
 // Salut Staff service worker: keeps the app screens on the phone so it opens with a weak signal.
 // Only the app files are cached. /api/staff (pupil data) is never cached here; the app keeps its own copy.
-var CACHE = 'salut-staff-v19';
+var CACHE = 'salut-staff-v20';
 var FILES = ['/driver/', '/driver/app.js', '/driver/staff.css', '/driver/manifest.webmanifest', '/driver/icon-192.png', '/assets/logo-128.png'];
 
 self.addEventListener('install', function (e) {

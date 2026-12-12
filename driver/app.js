@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.6.1';
+  var VERSION = '1.7';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -33,7 +33,7 @@
   function initials(name) { var w = String(name || '?').replace(/\b(bin|binti|bt|b|a\/l|a\/p)\b\.?/gi, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
   var AV = ['#e9a21b', '#0f8b8d', '#2563eb', '#db2777', '#7c3aed', '#16a34a', '#ea580c', '#0891b2'];
   function avColor(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AV[h % AV.length]; }
-  var ERR = { BAD_LOGIN: 'Nombor telefon atau PIN salah.', LOCKED: 'Terlalu banyak cubaan. Cuba lagi selepas 15 minit atau hubungi admin.',
+  var ERR = { NOT_STARTED: 'Perjalanan belum dimulakan: tiada pelajar ditanda.', BAD_LOGIN: 'Nombor telefon atau PIN salah.', LOCKED: 'Terlalu banyak cubaan. Cuba lagi selepas 15 minit atau hubungi admin.',
     AUTH: 'Sila log masuk semula.', NO_TRIP: 'Perjalanan ini sudah berubah. Senarai dimuat semula.', NO_STUDENT: 'Pelajar ini sudah tiada dalam perjalanan ini. Senarai dimuat semula.',
     NOT_CONFIGURED: 'Sistem belum disediakan. Hubungi admin.', NETWORK: 'Tiada sambungan internet.' };
 
@@ -247,22 +247,24 @@
   // Admin "Utama" (owner 12 Dec 2026): today's totals, warnings first, trips running now, latest notes.
   function renderHome(cls) {
     brandBar(); tabs(true);
-    var d = state.vans, vans = d.vans || [], now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
-    var tot = { all: 0, sampai: 0, naik: 0, tak: 0 }, warn = [], live = [], notes = [];
+    var d = state.vans, vans = d.vans || [], now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes(), off = d.holiday && d.holiday.off;
+    var tot = { all: 0, sampai: 0, naik: 0, tak: 0 }, warn = [], late = [], live = [], notes = [];
     vans.forEach(function (v) { v.trips.forEach(function (t) {
       tot.all += t.total; tot.sampai += t.sampai; tot.naik += t.naik; tot.tak += t.tak;
       var lbl = v.van + ' · ' + (t.leg === 'Pergi' ? 'Pergi ' : 'Balik ') + niceTime(t.time);
       if (t.finishedAt && t.inVan.length) warn.push(lbl + ': ' + t.inVan.length + ' masih bertanda Naik (' + t.inVan.join(', ') + ')');
+      // 20 minutes past the trip time and nobody marked yet (owner 12 Dec 2026)
+      if (!off && d.date === today() && !t.finishedAt && t.total && !(t.naik + t.sampai + t.tak) && tmin(t.time) <= nowMin - 20) late.push(lbl + ': belum mula (' + (v.drivers.join(', ') || 'tiada pemandu') + ')');
       var done = t.sampai + t.tak, m = tmin(t.time);
       if (!t.finishedAt && done < t.total && (t.naik > 0 || (m <= nowMin + 30 && m >= nowMin - 120))) live.push({ v: v, t: t, lbl: lbl, done: done });
       if (t.note) notes.push({ lbl: lbl, note: t.note });
     }); });
-    var off = d.holiday && d.holiday.off;
     var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Utama</h1>' +
       '<div class="sf-sub">' + (off ? 'Cuti: ' + esc(d.holiday.reason) : 'Hari sekolah') + ' · ' + vans.length + ' van · dikemas kini setiap minit</div>' +
       '<div class="sf-stat4"><div class="card"><b>' + tot.all + '</b><span>Jumlah</span></div><div class="card"><b style="color:var(--ok)">' + tot.sampai + '</b><span>Sampai</span></div>' +
       '<div class="card"><b style="color:var(--teal)">' + tot.naik + '</b><span>Dalam van</span></div><div class="card"><b style="color:var(--no)">' + tot.tak + '</b><span>Tak datang</span></div></div>';
     warn.forEach(function (w) { html += '<div class="sf-alert" style="margin:10px 0 0">' + I.warn + '<span>' + esc(w) + '</span></div>'; });
+    late.forEach(function (w) { html += '<div class="sf-late" style="margin:10px 0 0">' + I.warn + '<span>' + esc(w) + '</span></div>'; });
     html += '<div class="sf-section">Sedang berjalan</div>';
     html += live.length ? '<div class="sf-group card">' + live.map(function (x) { var pct = x.t.total ? Math.round(x.done / x.t.total * 100) : 0;
       return '<button class="sf-item press" data-go="vans" style="display:block;text-align:left;width:100%"><div class="row" style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.lbl) + '</b><span class="sf-muted">' + x.done + '/' + x.t.total + '</span></div>' +
@@ -385,6 +387,8 @@
     var html = '<div class="' + (cls || '') + '"><div class="sf-tripsum"><b>' + c.done + ' daripada ' + c.all + ' selesai</b><span data-sync>' + syncHtml() + '</span></div><div class="sf-progress"><i style="width:' + pct + '%"></i></div>' +
       '<div class="sf-pills" style="margin:0 2px 14px"><span class="sf-pill">Belum ' + (c.all - c.done - c.naik) + '</span><span class="sf-pill ok">Dalam van ' + c.naik + '</span>' +
       '<span class="sf-pill blue">Sampai ' + c.sampai + '</span><span class="sf-pill no">Tak datang ' + c.tak + '</span></div>';
+    // One tap when the van reaches the school or transit (owner 12 Dec 2026)
+    if (c.naik && !t.finishedAt) html += '<button class="sf-allarrive press" data-allarrive>' + I.check + 'Semua dalam van dah sampai (' + c.naik + ')</button>';
     if (!t.ordered && t.students.length > 1 && todo.length) html += '<div class="sf-muted" style="margin:-4px 4px 10px">Susunan ikut kawasan. Tekan ' + '<b>⇅</b> di atas untuk ikut jalan anda.</div>';
     if (!todo.length) html += '<div class="sf-empty card"><span class="sf-done-ic">' + I.check + '</span><b>Semua pelajar selesai</b><div class="sf-muted">Tekan "Selesai" di bawah untuk lihat atau batal tanda.</div></div>';
     if (todo.length) html += '<div class="sf-list card">' + todo.map(function (s) { return row(t, s); }).join('') + '</div>';
@@ -403,6 +407,15 @@
     top.querySelector('[data-note]').onclick = app.querySelector('[data-note2]').onclick = function () { buzz(); state.page = 'note'; render(); window.scrollTo(0, 0); };
     var sd = app.querySelector('[data-showdone]'); if (sd) sd.onclick = function () { state.showDone = !state.showDone; keepScroll(); };
     var fb = app.querySelector('[data-finish]'); if (fb) fb.onclick = function () { buzz(); finishTrip(t); };
+    var ab = app.querySelector('[data-allarrive]'); if (ab) ab.onclick = function () {
+      var list = t.students.filter(function (s) { return s.status === 'Naik'; });
+      buzz(); list.forEach(function (s) { s.status = 'Sampai'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Sampai' } }); });
+      saveJson(KEY_DATA, state.data); keepScroll();
+      toast(list.length + ' pelajar: Sampai', function () {
+        list.forEach(function (s) { s.status = 'Naik'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Naik' } }); });
+        saveJson(KEY_DATA, state.data); keepScroll();
+      });
+    };
     var rb = app.querySelector('[data-reopen]'); if (rb) rb.onclick = function () {
       buzz(); t.finishedAt = ''; enqueue({ action: 'finish', data: { date: state.data.date, trip: t.key, undo: true } }); saveJson(KEY_DATA, state.data); keepScroll(); };
     app.querySelectorAll('[data-open]').forEach(function (r) { r.onclick = function (e) { if (e.target.closest('button,a')) return; var id = r.getAttribute('data-open'); state.open = state.open === id ? '' : id; keepScroll(); }; });
@@ -427,17 +440,32 @@
   // (owner 11 Dec 2026, "budak masih dalam van").
   function finishTrip(t) {
     var inVan = t.students.filter(function (s) { return s.status === 'Naik'; });
+    var unmarked = t.students.filter(function (s) { return !s.status; });
     function done() {
-      var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
-      t.finishedAt = p(d.getHours()) + ':' + p(d.getMinutes());
+      var d = new Date(), h = d.getHours(), m = d.getMinutes();
+      t.finishedAt = (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' am' : ' pm');
       enqueue({ action: 'finish', data: { date: state.data.date, trip: t.key } }); saveJson(KEY_DATA, state.data);
       closeSheet(); toast('Perjalanan ditamatkan'); state.trip = ''; render('in'); window.scrollTo(0, 0);
     }
-    if (!inVan.length) return sheet('Tamat perjalanan?', '<p class="sf-muted">' + esc(tripTitle(t)) + '. Semua pelajar dah selesai.</p>', [['Batal', closeSheet, 'sec'], ['Tamat', done, 'main']]);
-    if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
-    sheet('Budak masih dalam van!', '<div class="sf-alert">' + I.warn + '<span>' + inVan.length + ' pelajar ditanda <b>Naik</b> tetapi belum <b>Sampai</b>. Pastikan semua dah turun sebelum tamat.</span></div>' +
-      '<div class="sf-group card" style="margin-top:10px">' + inVan.map(function (s) { return '<div class="sf-item"><div class="sf-av" style="width:34px;height:34px;font-size:12.5px;background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div class="k"><div class="sf-name">' + esc(s.name) + '</div><div class="sf-small">' + esc(place(t, s)) + '</div></div></div>'; }).join('') + '</div>',
-      [['Semak semula', closeSheet, 'main'], ['Tamat juga', done, 'danger']]);
+    function names(list) {
+      return '<div class="sf-group card" style="margin-top:10px;max-height:38vh;overflow:auto">' + list.map(function (s) { return '<div class="sf-item"><div class="sf-av" style="width:34px;height:34px;font-size:12.5px;background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div class="k"><div class="sf-name">' + esc(s.name) + '</div><div class="sf-small">' + esc(place(t, s)) + '</div></div></div>'; }).join('') + '</div>';
+    }
+    // Nothing marked at all: the trip has not started, so it cannot be ended (owner 12 Dec 2026)
+    if (t.students.length && unmarked.length === t.students.length) {
+      if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+      return sheet('Perjalanan belum dimulakan', '<div class="sf-alert">' + I.warn + '<span>Tiada pelajar ditanda <b>Naik</b> atau <b>Tak datang</b> lagi. Tandakan pelajar dulu sebelum tamat perjalanan.</span></div>', [['OK', closeSheet, 'main']]);
+    }
+    if (inVan.length) {
+      if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+      return sheet('Budak masih dalam van!', '<div class="sf-alert">' + I.warn + '<span>' + inVan.length + ' pelajar ditanda <b>Naik</b> tetapi belum <b>Sampai</b>. Pastikan semua dah turun sebelum tamat.</span></div>' + names(inVan),
+        [['Semak semula', closeSheet, 'main'], ['Tamat juga', done, 'danger']]);
+    }
+    if (unmarked.length) {
+      if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+      return sheet(unmarked.length + ' pelajar belum ditanda', '<div class="sf-alert">' + I.warn + '<span>Tandakan setiap pelajar <b>Naik</b> atau <b>Tak datang</b> sebelum tamat.</span></div>' + names(unmarked),
+        [['Semak semula', closeSheet, 'main'], ['Tamat juga', done, 'danger']]);
+    }
+    sheet('Tamat perjalanan?', '<p class="sf-muted">' + esc(tripTitle(t)) + '. Semua pelajar dah selesai.</p>', [['Batal', closeSheet, 'sec'], ['Tamat', done, 'main']]);
   }
 
   // Bottom sheet used for confirmations.
