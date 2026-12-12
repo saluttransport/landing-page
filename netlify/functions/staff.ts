@@ -1,8 +1,9 @@
 import type { Config, Context } from "@netlify/functions";
+import { sendPush, type PushSub } from "../lib/webpush";
 
 // Salut Staff (app pemandu, /staff/) talks to its own Apps Script project through this function, so the Apps Script
 // URL and the shared secret never reach the phone. The Apps Script side checks the driver's log-in token itself.
-const ACTIONS = new Set(["login", "today", "mark", "order", "note", "finish", "overview", "students", "pin"]);
+const ACTIONS = new Set(["login", "today", "mark", "order", "note", "finish", "overview", "students", "pin", "pushsub"]);
 const MAX_BODY = 8_192;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -42,8 +43,20 @@ export default async (req: Request, _context: Context) => {
       redirect: "follow",
       signal: controller.signal,
     });
-    const result = await upstream.json().catch(() => null) as { ok?: unknown } | null;
+    const result = await upstream.json().catch(() => null) as { ok?: unknown; push?: { title: string; body: string; tag: string; subs: PushSub[] } } | null;
     if (!result || typeof result.ok !== "boolean") return json({ ok: false, error: "UPSTREAM" }, 502);
+    // Admin notifications (owner 13 Dec 2026): Apps Script says who to notify; the push is sent from here and the list
+    // never reaches the phone. Dead subscriptions are reported back so they are removed.
+    const push = result.push; delete result.push;
+    const vapidKey = Netlify.env.get("SALUT_VAPID_PRIVATE_KEY");
+    if (push && vapidKey && Array.isArray(push.subs) && push.subs.length) {
+      try {
+        const gone = await sendPush(push.subs, { title: push.title, body: push.body, tag: push.tag, url: "/driver/" }, vapidKey);
+        if (gone.length) await fetch(appsScriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ type: "staff_api", sharedSecret, action: "pushgone", data: { endpoints: gone }, token: "" }), redirect: "follow",
+          signal: AbortSignal.timeout(5000) }).catch(() => null);
+      } catch { /* a failed notification never fails the driver's tap */ }
+    }
     return json(result, result.ok ? 200 : (result as { error?: string }).error === "AUTH" ? 401 : 400);
   } catch {
     return json({ ok: false, error: "UPSTREAM" }, 502);
