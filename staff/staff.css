@@ -233,3 +233,13 @@ textarea.sf-input { min-height: 140px; resize: vertical; font-size: 16px; backgr
 .sf-vtrip .row b { font-family: Poppins, "Open Sans", Arial, sans-serif; font-weight: 600; font-size: 15.5px; }
 .sf-vtrip .sf-progress { margin: 0 0 8px; }
 .sf-vtrip .sf-pills { margin-top: 0; }
+
+/* Admin Utama + Pelajar (owner 12 Dec 2026) */
+.sf-stat4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 6px; }
+.sf-stat4 .card { padding: 12px 4px; text-align: center; }
+.sf-stat4 b { display: block; font-size: 22px; letter-spacing: -.5px; }
+.sf-stat4 span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.sf-search { position: relative; margin: 4px 0 12px; }
+.sf-search > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); }
+.sf-search .sf-input { padding-left: 44px; font-size: 16px; background: var(--card); }
+.sf-pill.live { background: rgba(15, 139, 141, .14); color: var(--teal); }
