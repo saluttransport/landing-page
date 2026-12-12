@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.2.3';
+  var VERSION = '2.2.4';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -350,9 +350,13 @@
     var d = state.students;
     app.innerHTML = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Pelajar</h1>' +
       '<div class="sf-sub">' + d.students.length + ' pelajar Active ada van</div>' +
-      '<div class="sf-search">' + I.search + '<input class="sf-input" data-q type="search" placeholder="Cari nama, ID atau sekolah" value="' + esc(state.q) + '" autocomplete="off"></div><div data-list></div></div>';
+      '<div class="sf-search">' + I.search + '<input class="sf-input" data-q type="search" placeholder="Cari nama, ID atau sekolah" value="' + esc(state.q) + '" autocomplete="off"><button type="button" class="sf-clear" data-clear aria-label="Padam carian"' + (state.q ? '' : ' hidden') + '><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></div><div data-list></div></div>';
     var q = app.querySelector('[data-q]');
-    q.oninput = function () { state.q = q.value; drawStudents(); };
+    var clr = app.querySelector('[data-clear]');
+    q.oninput = function () { state.q = q.value; clr.hidden = !q.value; drawStudents(); };
+    // ⊗ clears the search, like the iPhone search bar (owner 13 Dec 2026); the keyboard stays open for a new search
+    clr.onpointerdown = function (e) { e.preventDefault(); };
+    clr.onclick = function () { buzz(); q.value = ''; state.q = ''; clr.hidden = true; drawStudents(); q.focus(); };
     drawStudents();
   }
   function legText(l) {
