@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.1';
+  var VERSION = '2.1.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -81,6 +81,7 @@
     today: '<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9 15l2 2 4-4"/></svg>',
     chart: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
     user: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+    gear: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     help: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14M12 17h.01"/></svg>',
     info: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
   };
@@ -210,13 +211,14 @@
     g.style.transform = 'translateX(' + from * 100 + '%)';
     if (from !== idx) requestAnimationFrame(function () { requestAnimationFrame(function () { g.classList.add('move'); g.style.transform = 'translateX(' + idx * 100 + '%)'; }); });
     tabs.last = idx;
-    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); (app.scrollTop = 0); if (state.tab === 'students') loadStudents(); }; });
+    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; state.page = ''; render('in'); (app.scrollTop = 0); if (state.tab === 'students') loadStudents(); }; });
   }
 
   // ---------- views ----------
   function render(anim) {
     var cls = anim === 'push' ? 'view-push' : anim === 'in' ? 'view-in' : '';
     if (!state.token) return renderLogin();
+    if (state.tab === 'profile' && state.page === 'settings') return renderSettings(cls);
     if (state.tab === 'profile' && !state.trip && !state.sorting) return renderProfile(cls);   // needs no trip data (admin-only had none: endless loading)
     if (state.tab === 'students' && isAdmin()) return state.students ? renderStudents(cls) : (brandBar(), tabs(true), app.innerHTML = skeleton());
     var needVans = state.tab === 'vans' || state.tab === 'home' || (!isDriver() && state.tab !== 'profile');
@@ -411,8 +413,8 @@
     var d = state.driver || {};
     var html = '<div class="' + cls + '"><h1 class="sf-large">Profil</h1><div class="sf-sub">' + (d.admin && isDriver() ? 'Akaun pemandu & admin' : d.admin ? 'Akaun admin' : 'Akaun pemandu') + '</div>' +
       '<div class="sf-profile card"><div class="sf-av">' + esc(initials(d.name)) + '</div><div><b>' + esc(d.name) + '</b><span class="sf-vanchip" style="margin-top:6px">' + (isDriver() ? I.van + esc(d.van) + (d.admin ? ' · Admin' : '') : I.user + 'Admin') + '</span></div></div>' +
-      settingsHtml() +
       '<div class="sf-section">Aplikasi</div><div class="sf-group card">' +
+      '<button class="sf-item press" data-settings><span class="ico" style="background:var(--navy)">' + I.gear + '</span><span class="k">Tetapan</span><span class="chev">' + I.chev + '</span></button>' +
       '<button class="sf-item press" data-reload><span class="ico" style="background:var(--teal)">' + I.refresh + '</span><span class="k">Muat semula senarai</span><span class="chev">' + I.chev + '</span></button>' +
       '<a class="sf-item press" href="https://wa.me/' + OFFICE_PHONE + '" target="_blank" rel="noopener"><span class="ico" style="background:#16a34a">' + I.help + '</span><span class="k">Bantuan: WhatsApp admin</span><span class="chev">' + I.chev + '</span></a>' +
       '<div class="sf-item"><span class="ico" style="background:#7c8b97">' + I.info + '</span><span class="k">Versi app</span><span class="v">' + VERSION + (DEMO ? ' (demo)' : '') + '</span></div></div>' +
@@ -420,9 +422,18 @@
     app.innerHTML = html;
     app.querySelector('[data-reload]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
     app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Driver?')) logout(); };
+    app.querySelector('[data-settings]').onclick = function () { buzz(); state.page = 'settings'; render('push'); };
+  }
+
+  // Tetapan: its own page, opened from Profil (owner 13 Dec 2026)
+  function renderSettings(cls) {
+    navBar('Tetapan', '<button class="sf-navbtn" data-back>' + I.back + 'Profil</button>', '');
+    tabs(true);
+    app.innerHTML = '<div class="' + cls + '">' + settingsHtml() + '</div>';
+    top.querySelector('[data-back]').onclick = function () { buzz(); state.page = ''; render('in'); };
     app.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () {
       var k = b.getAttribute('data-set'), v = b.getAttribute('data-val');
-      SET[k] = k === 'haptic' ? !SET.haptic : v; saveSet(); buzz(); renderProfile('');
+      SET[k] = k === 'haptic' ? !SET.haptic : v; saveSet(); buzz(); renderSettings('');
     }; });
     app.querySelector('[data-pin]').onclick = function () { buzz(); changePin(); };
   }
@@ -433,7 +444,7 @@
     }).join('') + '</div>';
   }
   function settingsHtml() {
-    return '<div class="sf-section">Tetapan</div><div class="sf-group card sf-settings">' +
+    return '<div class="sf-section">Paparan & akaun</div><div class="sf-group card sf-settings">' +
       '<div class="sf-setrow"><div class="k">Saiz tulisan</div>' + seg('text', [['normal', 'Biasa'], ['large', 'Besar'], ['xl', 'Paling besar']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">Tema</div>' + seg('theme', [['auto', 'Ikut telefon'], ['light', 'Cerah'], ['dark', 'Gelap']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">App navigasi</div>' + seg('nav', [['both', 'Dua-dua'], ['waze', 'Waze'], ['google', 'Google Maps']]) + '</div>' +
