@@ -22,6 +22,10 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); }
+/* iPhone home-screen app: when a page is shorter than the screen, iOS leaves a gap under the fixed tab bar.
+   Make the page always at least as tall as the screen (owner 13 Dec 2026). */
+html { height: 100%; }
+body { min-height: 100vh; min-height: 100dvh; }
 body { font-family: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink);
   font-size: 16px; line-height: 1.4; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; }
 button, input, textarea { font: inherit; color: inherit; }
@@ -54,7 +58,7 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 .sf-net { position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top)); z-index: 29; background: #fff3c4; color: #6b4e00; font-size: 13px; font-weight: 600; text-align: center; padding: 7px 12px; }
 
 /* ---------- content ---------- */
-.sf-main { max-width: 640px; margin: 0 auto; padding: 14px 14px calc(var(--tab-h) + 28px + env(safe-area-inset-bottom)); min-height: 60vh; }
+.sf-main { max-width: 640px; margin: 0 auto; padding: 14px 14px calc(var(--tab-h) + 28px + env(safe-area-inset-bottom)); min-height: 60vh; min-height: calc(100dvh - var(--top-h) - env(safe-area-inset-top)); box-sizing: border-box; }
 .sf-main.no-tabs { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 .sf-large { font-size: 30px; font-weight: 800; letter-spacing: -.6px; line-height: 1.1; margin: 6px 2px 2px; }
 .sf-sub { color: var(--muted); font-size: 15px; margin: 0 2px 16px; }
