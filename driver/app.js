@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.1.1';
+  var VERSION = '2.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -191,12 +191,51 @@
   function tripTitle(t) { return (t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time); }
 
   // ---------- frame: top bar + tab bar ----------
-  function brandBar() { document.body.classList.remove('is-login');
+  function brandBar() { document.body.classList.remove('is-login'); setTimeout(syncBack, 0);
     top.innerHTML = '<div class="sf-bar">' + BRAND + (state.driver ? '<span class="sf-vanchip">' + (isDriver() ? I.van + esc(state.driver.van) : I.user + 'Admin') + '</span>' : '') + '</div>';
   }
   function navBar(title, left, right) { document.body.classList.remove('is-login');
     top.innerHTML = '<div class="sf-nav"><div class="l">' + (left || '') + '</div><h1>' + esc(title) + '</h1><div class="r">' + (right || '') + '</div></div>';
+    setTimeout(syncBack, 0);
   }
+
+  // ---------- Back (owner 13 Dec 2026): the top-left button, a swipe from the left edge, and Android's back ----------
+  // Every page with a back/Batal button keeps one history entry on top, so Android's back button or gesture (and any
+  // browser back) returns to the page before instead of closing the app.
+  var backSkip = false, lastPop = 0;
+  function backBtn() { return state.token ? top.querySelector('[data-back], [data-cancel]') : null; }
+  function syncBack() {
+    var sub = !!(history.state && history.state.sub);
+    if (backBtn() && !sub) history.pushState({ sub: 1 }, '');
+    else if (!backBtn() && sub) { backSkip = true; history.back(); }
+  }
+  window.addEventListener('popstate', function () {
+    lastPop = Date.now();
+    if (backSkip) { backSkip = false; return; }
+    if (document.querySelector('[data-sheet]')) { closeSheet(); if (backBtn()) history.pushState({ sub: 1 }, ''); return; }
+    var b = backBtn(); if (b) b.click();
+  });
+  function goBack() { if (history.state && history.state.sub) history.back(); else { var b = backBtn(); if (b) b.click(); } }
+  // Swipe from the left edge to the right (like iPhone apps). The page follows the finger.
+  (function () {
+    var x0 = 0, y0 = 0, on = false, dx = 0;
+    document.addEventListener('touchstart', function (e) {
+      var t = e.touches[0]; on = e.touches.length === 1 && t.clientX < 28 && !!backBtn() && !document.querySelector('[data-sheet]');
+      x0 = t.clientX; y0 = t.clientY; dx = 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!on) return; var t = e.touches[0]; dx = t.clientX - x0;
+      if (Math.abs(t.clientY - y0) > Math.max(30, dx)) { on = false; app.style.transform = ''; return; }
+      if (dx > 0) { app.style.transition = 'none'; app.style.transform = 'translateX(' + Math.min(dx, window.innerWidth) * 0.6 + 'px)'; }
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+      if (!on) return; on = false;
+      app.style.transition = 'transform .18s ease-out'; app.style.transform = '';
+      setTimeout(function () { app.style.transition = ''; }, 200);
+      // iOS may also do its own back on this swipe: then popstate has already run, so do nothing more.
+      if (dx > 70) setTimeout(function () { if (Date.now() - lastPop > 400) { buzz(); goBack(); } }, 60);
+    }, { passive: true });
+  })();
   function tabs(show) {
     tabbar.hidden = !show; app.classList.toggle('no-tabs', !show); if (show) document.body.classList.remove('is-login');
     if (!show) return;
