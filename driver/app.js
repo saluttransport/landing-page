@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.9.1';
+  var VERSION = '1.9.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -108,11 +108,13 @@
     var vv = window.visualViewport, fullH = vv.height;
     var fit = function () {
       fullH = Math.max(fullH, vv.height);
-      document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px');
-      document.body.classList.toggle('kb-open', vv.height < fullH - 120);
+      var kb = vv.height < fullH - 120, b = document.body;
+      b.classList.toggle('kb-open', kb);
+      // Keyboard open: the app ends at the top of the keyboard. Closed: back to all four edges (no fixed height).
+      if (kb) { b.style.height = Math.round(vv.height) + 'px'; b.style.bottom = 'auto'; } else { b.style.height = ''; b.style.bottom = ''; }
       if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0);
     };
-    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); window.addEventListener('orientationchange', function () { fullH = 0; setTimeout(fit, 300); }); fit();
   }
   window.addEventListener('scroll', function () { if (window.scrollY) window.scrollTo(0, 0); }, { passive: true });
   // iPhone: after the keyboard closes, put the page back so the tab bar sits at the bottom again (owner 13 Dec 2026)
