@@ -296,8 +296,9 @@ body.is-login .sf-loginmark { background: rgba(0, 0, 0, .18); }
 .sf-glass { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / var(--n)); border-radius: 999px; z-index: 0;
   background: linear-gradient(180deg, rgba(16, 43, 60, .92), rgba(16, 43, 60, .82));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -1px 0 rgba(0, 0, 0, .2), 0 4px 14px rgba(16, 43, 60, .25); }
-.sf-glass.move { transition: transform .42s cubic-bezier(.3, 1.35, .5, 1); animation: sfGlass .42s ease-out; }
-@keyframes sfGlass { 0% { scale: 1 1; } 40% { scale: 1.18 .9; } 100% { scale: 1 1; } }
+/* Smooth slide with no overshoot past the first/last tab; a soft squash in the middle (owner 13 Dec 2026) */
+.sf-glass.move { transition: transform .38s cubic-bezier(.22, .9, .3, 1); animation: sfGlass .38s ease-in-out; }
+@keyframes sfGlass { 0% { scale: 1 1; } 45% { scale: 1.06 .94; } 100% { scale: 1 1; } }
 @media (prefers-color-scheme: dark) {
   .sf-tabbar .in { background: rgba(30, 42, 50, .62); border-color: rgba(255, 255, 255, .1);
     box-shadow: 0 10px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08); }
@@ -320,3 +321,11 @@ body.is-login .sf-loginmark { background: rgba(0, 0, 0, .18); }
 /* Text size: the page content grows; the top bar and tab bar keep their size */
 html[data-text="large"] #app.sf-main > * { zoom: 1.12; }
 html[data-text="xl"] #app.sf-main > * { zoom: 1.25; }
+/* Tetapan choices: the same sliding glass pill as the tab bar (owner 13 Dec 2026) */
+.sf-seg { position: relative; isolation: isolate; gap: 0; }
+.sf-seg button { position: relative; z-index: 1; background: none !important; box-shadow: none !important; transition: color .25s; }
+.sf-seg button.on { color: var(--yellow); }
+.sf-seg .sf-glass { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 9px; }
+.sf-switch { transition: background .25s; } .sf-switch i { transition: transform .3s cubic-bezier(.22, .9, .3, 1); }
+
+.sf-login .sf-help { color: var(--yellow); font-weight: 700; text-decoration: none; }

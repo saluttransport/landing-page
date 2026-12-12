@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.1';
+  var VERSION = '2.2.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -81,6 +81,7 @@
     today: '<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9 15l2 2 4-4"/></svg>',
     chart: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
     user: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+    gear: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     help: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14M12 17h.01"/></svg>',
     info: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
   };
@@ -190,12 +191,51 @@
   function tripTitle(t) { return (t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time); }
 
   // ---------- frame: top bar + tab bar ----------
-  function brandBar() { document.body.classList.remove('is-login');
+  function brandBar() { document.body.classList.remove('is-login'); setTimeout(syncBack, 0);
     top.innerHTML = '<div class="sf-bar">' + BRAND + (state.driver ? '<span class="sf-vanchip">' + (isDriver() ? I.van + esc(state.driver.van) : I.user + 'Admin') + '</span>' : '') + '</div>';
   }
   function navBar(title, left, right) { document.body.classList.remove('is-login');
     top.innerHTML = '<div class="sf-nav"><div class="l">' + (left || '') + '</div><h1>' + esc(title) + '</h1><div class="r">' + (right || '') + '</div></div>';
+    setTimeout(syncBack, 0);
   }
+
+  // ---------- Back (owner 13 Dec 2026): the top-left button, a swipe from the left edge, and Android's back ----------
+  // Every page with a back/Batal button keeps one history entry on top, so Android's back button or gesture (and any
+  // browser back) returns to the page before instead of closing the app.
+  var backSkip = false, lastPop = 0;
+  function backBtn() { return state.token ? top.querySelector('[data-back], [data-cancel]') : null; }
+  function syncBack() {
+    var sub = !!(history.state && history.state.sub);
+    if (backBtn() && !sub) history.pushState({ sub: 1 }, '');
+    else if (!backBtn() && sub) { backSkip = true; history.back(); }
+  }
+  window.addEventListener('popstate', function () {
+    lastPop = Date.now();
+    if (backSkip) { backSkip = false; return; }
+    if (document.querySelector('[data-sheet]')) { closeSheet(); if (backBtn()) history.pushState({ sub: 1 }, ''); return; }
+    var b = backBtn(); if (b) b.click();
+  });
+  function goBack() { if (history.state && history.state.sub) history.back(); else { var b = backBtn(); if (b) b.click(); } }
+  // Swipe from the left edge to the right (like iPhone apps). The page follows the finger.
+  (function () {
+    var x0 = 0, y0 = 0, on = false, dx = 0;
+    document.addEventListener('touchstart', function (e) {
+      var t = e.touches[0]; on = e.touches.length === 1 && t.clientX < 28 && !!backBtn() && !document.querySelector('[data-sheet]');
+      x0 = t.clientX; y0 = t.clientY; dx = 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!on) return; var t = e.touches[0]; dx = t.clientX - x0;
+      if (Math.abs(t.clientY - y0) > Math.max(30, dx)) { on = false; app.style.transform = ''; return; }
+      if (dx > 0) { app.style.transition = 'none'; app.style.transform = 'translateX(' + Math.min(dx, window.innerWidth) * 0.6 + 'px)'; }
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+      if (!on) return; on = false;
+      app.style.transition = 'transform .18s ease-out'; app.style.transform = '';
+      setTimeout(function () { app.style.transition = ''; }, 200);
+      // iOS may also do its own back on this swipe: then popstate has already run, so do nothing more.
+      if (dx > 70) setTimeout(function () { if (Date.now() - lastPop > 400) { buzz(); goBack(); } }, 60);
+    }, { passive: true });
+  })();
   function tabs(show) {
     tabbar.hidden = !show; app.classList.toggle('no-tabs', !show); if (show) document.body.classList.remove('is-login');
     if (!show) return;
@@ -210,13 +250,14 @@
     g.style.transform = 'translateX(' + from * 100 + '%)';
     if (from !== idx) requestAnimationFrame(function () { requestAnimationFrame(function () { g.classList.add('move'); g.style.transform = 'translateX(' + idx * 100 + '%)'; }); });
     tabs.last = idx;
-    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); (app.scrollTop = 0); if (state.tab === 'students') loadStudents(); }; });
+    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; state.page = ''; render('in'); (app.scrollTop = 0); if (state.tab === 'students') loadStudents(); }; });
   }
 
   // ---------- views ----------
   function render(anim) {
     var cls = anim === 'push' ? 'view-push' : anim === 'in' ? 'view-in' : '';
     if (!state.token) return renderLogin();
+    if (state.tab === 'profile' && state.page === 'settings') return renderSettings(cls);
     if (state.tab === 'profile' && !state.trip && !state.sorting) return renderProfile(cls);   // needs no trip data (admin-only had none: endless loading)
     if (state.tab === 'students' && isAdmin()) return state.students ? renderStudents(cls) : (brandBar(), tabs(true), app.innerHTML = skeleton());
     var needVans = state.tab === 'vans' || state.tab === 'home' || (!isDriver() && state.tab !== 'profile');
@@ -239,7 +280,7 @@
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
       '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
       '<button class="sf-btn press" type="submit">Log masuk</button>' + (err ? '<div class="sf-error">' + esc(err) + '</div>' : '') +
-      '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? Hubungi admin.</p></form></div>';
+      '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? <a class="sf-help" href="https://wa.me/' + OFFICE_PHONE + '?text=' + encodeURIComponent('Salam admin, saya terlupa PIN app Salut Driver.') + '" target="_blank" rel="noopener">Hubungi admin di WhatsApp</a></p></form></div>';
     app.querySelector('[data-login]').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
@@ -411,8 +452,8 @@
     var d = state.driver || {};
     var html = '<div class="' + cls + '"><h1 class="sf-large">Profil</h1><div class="sf-sub">' + (d.admin && isDriver() ? 'Akaun pemandu & admin' : d.admin ? 'Akaun admin' : 'Akaun pemandu') + '</div>' +
       '<div class="sf-profile card"><div class="sf-av">' + esc(initials(d.name)) + '</div><div><b>' + esc(d.name) + '</b><span class="sf-vanchip" style="margin-top:6px">' + (isDriver() ? I.van + esc(d.van) + (d.admin ? ' · Admin' : '') : I.user + 'Admin') + '</span></div></div>' +
-      settingsHtml() +
       '<div class="sf-section">Aplikasi</div><div class="sf-group card">' +
+      '<button class="sf-item press" data-settings><span class="ico" style="background:var(--navy)">' + I.gear + '</span><span class="k">Tetapan</span><span class="chev">' + I.chev + '</span></button>' +
       '<button class="sf-item press" data-reload><span class="ico" style="background:var(--teal)">' + I.refresh + '</span><span class="k">Muat semula senarai</span><span class="chev">' + I.chev + '</span></button>' +
       '<a class="sf-item press" href="https://wa.me/' + OFFICE_PHONE + '" target="_blank" rel="noopener"><span class="ico" style="background:#16a34a">' + I.help + '</span><span class="k">Bantuan: WhatsApp admin</span><span class="chev">' + I.chev + '</span></a>' +
       '<div class="sf-item"><span class="ico" style="background:#7c8b97">' + I.info + '</span><span class="k">Versi app</span><span class="v">' + VERSION + (DEMO ? ' (demo)' : '') + '</span></div></div>' +
@@ -420,20 +461,39 @@
     app.innerHTML = html;
     app.querySelector('[data-reload]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
     app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Driver?')) logout(); };
+    app.querySelector('[data-settings]').onclick = function () { buzz(); state.page = 'settings'; render('push'); };
+  }
+
+  // Tetapan: its own page, opened from Profil (owner 13 Dec 2026)
+  function renderSettings(cls) {
+    navBar('Tetapan', '<button class="sf-navbtn" data-back>' + I.back + 'Profil</button>', '');
+    tabs(true);
+    app.innerHTML = '<div class="' + cls + '">' + settingsHtml() + '</div>';
+    top.querySelector('[data-back]').onclick = function () { buzz(); state.page = ''; render('in'); };
+    // Changes happen in place so the glass pill can slide to the new choice (owner 13 Dec 2026)
     app.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () {
       var k = b.getAttribute('data-set'), v = b.getAttribute('data-val');
-      SET[k] = k === 'haptic' ? !SET.haptic : v; saveSet(); buzz(); renderProfile('');
+      buzz();
+      if (k === 'haptic') { SET.haptic = !SET.haptic; b.querySelector('.sf-switch').classList.toggle('on', SET.haptic); saveSet(); return; }
+      if (SET[k] === v) return;
+      SET[k] = v;
+      var seg = b.parentNode, btns = [].slice.call(seg.querySelectorAll('button')), g = seg.querySelector('.sf-glass');
+      btns.forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      g.classList.remove('move'); void g.offsetWidth; g.classList.add('move');
+      g.style.transform = 'translateX(' + btns.indexOf(b) * 100 + '%)';
+      setTimeout(saveSet, k === 'text' ? 260 : 120);
     }; });
     app.querySelector('[data-pin]').onclick = function () { buzz(); changePin(); };
   }
 
   function seg(key, opts) {
-    return '<div class="sf-seg" role="group">' + opts.map(function (o) {
+    var at = 0; opts.forEach(function (o, i) { if (SET[key] === o[0]) at = i; });
+    return '<div class="sf-seg" role="group" style="--n:' + opts.length + '"><span class="sf-glass" aria-hidden="true" style="transform:translateX(' + at * 100 + '%)"></span>' + opts.map(function (o) {
       return '<button type="button" class="press' + (SET[key] === o[0] ? ' on' : '') + '" data-set="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (SET[key] === o[0]) + '">' + o[1] + '</button>';
     }).join('') + '</div>';
   }
   function settingsHtml() {
-    return '<div class="sf-section">Tetapan</div><div class="sf-group card sf-settings">' +
+    return '<div class="sf-section">Paparan & akaun</div><div class="sf-group card sf-settings">' +
       '<div class="sf-setrow"><div class="k">Saiz tulisan</div>' + seg('text', [['normal', 'Biasa'], ['large', 'Besar'], ['xl', 'Paling besar']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">Tema</div>' + seg('theme', [['auto', 'Ikut telefon'], ['light', 'Cerah'], ['dark', 'Gelap']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">App navigasi</div>' + seg('nav', [['both', 'Dua-dua'], ['waze', 'Waze'], ['google', 'Google Maps']]) + '</div>' +
