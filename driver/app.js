@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.9';
+  var VERSION = '1.9.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -102,6 +102,19 @@
   }
   // iOS ignores user-scalable=no: block the pinch gesture itself so the fixed tab bar stays at the bottom
   ['gesturestart', 'gesturechange'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
+  // iPhone keyboard (owner 13 Dec 2026): size the app to the visible area, hide the tab bar while typing, and never let
+  // the whole page be dragged up (only the middle part scrolls).
+  if (window.visualViewport) {
+    var vv = window.visualViewport, fullH = vv.height;
+    var fit = function () {
+      fullH = Math.max(fullH, vv.height);
+      document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+      document.body.classList.toggle('kb-open', vv.height < fullH - 120);
+      if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0);
+    };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+  }
+  window.addEventListener('scroll', function () { if (window.scrollY) window.scrollTo(0, 0); }, { passive: true });
   // iPhone: after the keyboard closes, put the page back so the tab bar sits at the bottom again (owner 13 Dec 2026)
   document.addEventListener('focusout', function () { setTimeout(function () { if (!/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) window.scrollTo(0, 0); }, 60); });
   document.addEventListener('visibilitychange', autoRefresh);
