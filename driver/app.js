@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.9.6';
+  var VERSION = '1.9.7';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -111,27 +111,12 @@
       var kb = vv.height < fullH - 120, b = document.body;
       b.classList.toggle('kb-open', kb);
       // Keyboard open: the app ends at the top of the keyboard. Closed: back to all four edges (no fixed height).
-      if (kb) { b.style.height = Math.round(vv.height) + 'px'; } else { b.style.height = ''; heal(); }
+      if (kb) { b.style.height = Math.round(vv.height) + 'px'; } else { b.style.height = ''; }
       if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0);
     };
     vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); window.addEventListener('orientationchange', function () { fullH = 0; setTimeout(fit, 300); }); fit();
   }
   window.addEventListener('scroll', function () { if (window.scrollY) window.scrollTo(0, 0); }, { passive: true });
-  // iOS home-screen app bug (WebKit): after the keyboard (or a zoom) the app area stays shorter than the screen by the
-  // status-bar height (874 -> 812 on the owner's iPhone) and a dark band sits under the tab bar until the app is
-  // force-quit. Hiding and showing the full-height page in one go makes WebKit measure the screen again.
-  var heals = 0;
-  function heal() {
-    if (!navigator.standalone || document.body.classList.contains('kb-open') || window.innerWidth > window.innerHeight) return;
-    if (screen.height - window.innerHeight <= 4) return;
-    var y = app.scrollTop, b = document.body;
-    b.style.display = 'none'; void b.offsetHeight; b.style.display = '';
-    app.scrollTop = y; heals++;
-  }
-  document.addEventListener('focusout', function () { setTimeout(heal, 140); setTimeout(heal, 600); });
-  window.addEventListener('pageshow', function () { setTimeout(heal, 300); });
-  window.addEventListener('resize', function () { setTimeout(heal, 140); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(heal, 300); });
   // iPhone: after the keyboard closes, put the page back so the tab bar sits at the bottom again (owner 13 Dec 2026)
   document.addEventListener('focusout', function () { setTimeout(function () { if (!/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) window.scrollTo(0, 0); }, 60); });
   document.addEventListener('visibilitychange', autoRefresh);
@@ -394,19 +379,6 @@
     app.innerHTML = html + '</div>';
   }
 
-  // Screen check (owner 13 Dec 2026): numbers to find why iOS leaves a strip under the tab bar. Temporary.
-  function screenCheck() {
-    var el = document.querySelector('[data-screencheck]'); if (!el) return;
-    var p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
-    document.body.appendChild(p); var cs = getComputedStyle(p), st = parseInt(cs.paddingTop, 10), sb = parseInt(cs.paddingBottom, 10); p.remove();
-    var vv = window.visualViewport, tb = tabbar.getBoundingClientRect(), bd = document.body.getBoundingClientRect();
-    var at = document.elementFromPoint(10, window.innerHeight - 3);
-    el.textContent = 'Semakan skrin: S' + screen.width + 'x' + screen.height + ' W' + window.innerWidth + 'x' + window.innerHeight +
-      ' V' + (vv ? Math.round(vv.height) + '/' + Math.round(vv.offsetTop) : '-') + ' H' + document.documentElement.clientHeight +
-      ' B' + Math.round(bd.top) + '-' + Math.round(bd.bottom) + ' T' + Math.round(tb.bottom) + ' SA' + st + '/' + sb +
-      ' h' + heals + ' ' + (navigator.standalone ? 'app' : 'web') + ' ' + (at ? at.tagName.toLowerCase() + (at.className ? '.' + String(at.className).split(' ')[0] : '') : '-');
-  }
-  window.addEventListener('resize', function () { setTimeout(screenCheck, 100); });
 
   function renderProfile(cls) {
     brandBar(); tabs(true);
@@ -417,9 +389,8 @@
       '<button class="sf-item press" data-reload><span class="ico" style="background:var(--teal)">' + I.refresh + '</span><span class="k">Muat semula senarai</span><span class="chev">' + I.chev + '</span></button>' +
       '<a class="sf-item press" href="https://wa.me/' + OFFICE_PHONE + '" target="_blank" rel="noopener"><span class="ico" style="background:#16a34a">' + I.help + '</span><span class="k">Bantuan: WhatsApp admin</span><span class="chev">' + I.chev + '</span></a>' +
       '<div class="sf-item"><span class="ico" style="background:#7c8b97">' + I.info + '</span><span class="k">Versi app</span><span class="v">' + VERSION + (DEMO ? ' (demo)' : '') + '</span></div></div>' +
-      '<div class="sf-small" data-screencheck style="padding:8px 16px;white-space:normal"></div>' +
       '<div class="sf-section">&nbsp;</div><div class="sf-group card"><button class="sf-item danger press" data-logout>Log keluar</button></div></div>';
-    app.innerHTML = html; setTimeout(screenCheck, 300);
+    app.innerHTML = html;
     app.querySelector('[data-reload]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
     app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Driver?')) logout(); };
   }
