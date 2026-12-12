@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.3.2';
+  var VERSION = '2.3.3';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -60,8 +60,8 @@
     }
     tapLabel.click();
   }
-  // Sound when a pupil is marked (owner 13 Dec 2026, off by default; owner chose set C "Loceng", a glass bell):
-  // Naik one bell, Sampai two rising bells, Tak datang one low bell. Made with Web Audio, no sound files.
+  // Sound when a pupil is marked (owner 13 Dec 2026, off by default). Owner's choice: Naik = set B "Kayu" (a soft
+  // marimba note); Sampai = set C "Loceng" two rising glass bells; Tak datang = set C one low bell. Made with Web Audio, no sound files.
   // iPhone stays quiet in silent mode.
   var actx = null;
   function chime(status) {
@@ -69,9 +69,9 @@
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
-      var notes = status === 'Naik' ? [[1047, 0]] : status === 'Sampai' ? [[1047, 0], [1568, .14]] : status === 'Tak datang' ? [[523, 0]] : [];
-      // a bell = the note plus two higher "glass" partials that fade faster
-      var parts = [[1, 1, 5], [2.76, .5, 9], [5.4, .25, 14]];
+      var notes = status === 'Naik' ? [[784, 0]] : status === 'Sampai' ? [[1047, 0], [1568, .14]] : status === 'Tak datang' ? [[523, 0]] : [];
+      // partials [ratio, loudness, fade speed]: marimba = note + a soft wooden overtone; bell = note + two "glass" partials
+      var parts = status === 'Naik' ? [[1, 1.3, 9], [3.9, .45, 30]] : [[1, 1, 5], [2.76, .5, 9], [5.4, .25, 14]];
       notes.forEach(function (n) {
         parts.forEach(function (p) {
           var o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + n[1], peak = 0.22 * p[1];
