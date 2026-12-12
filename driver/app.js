@@ -554,7 +554,7 @@
   }
 
   // ---------- start ----------
-  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/staff/sw.js', { scope: '/staff/' }).catch(function () {});
+  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/driver/sw.js', { scope: '/driver/' }).catch(function () {});
   if (state.token && !isDriver()) state.tab = 'home';
   if (state.token) { render(); load(); flush(); } else renderLogin();
 })();
