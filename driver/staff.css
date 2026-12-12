@@ -337,3 +337,5 @@ html[data-text="xl"] #app.sf-main > * { zoom: 1.25; }
 .sf-clear[hidden] { display: none; }
 .sf-clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 @keyframes sfPop { from { transform: translateY(-50%) scale(.6); opacity: 0; } to { transform: translateY(-50%) scale(1); opacity: 1; } }
+/* Toast sits low on pages without the tab bar (trip, Nota…) instead of floating mid-screen (owner 13 Dec 2026) */
+#app.no-tabs ~ .sf-toast { bottom: calc(18px + env(safe-area-inset-bottom)); }
