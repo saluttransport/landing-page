@@ -6,11 +6,11 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.4';
+  var VERSION = '1.5';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
-  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), vans: readJson(KEY_VANS), students: null, q: '', openStu: '', tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
+  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), vans: readJson(KEY_VANS), students: null, q: '', openStu: '', openVans: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
 
   // ---------- small helpers ----------
@@ -301,7 +301,16 @@
       '<div class="sf-sub">' + (d.holiday && d.holiday.off ? 'Cuti: ' + esc(d.holiday.reason) + ' · ' : '') + vans.length + ' van · dikemas kini setiap minit</div>';
     if (!vans.length) html += '<div class="sf-empty card">Tiada van dengan pelajar Active dalam STUDENT_CONTROL.</div>';
     vans.forEach(function (v) {
-      html += '<div class="sf-vancard card"><div class="hd"><span class="sf-vanchip">' + I.van + esc(v.van) + '</span><span class="sf-muted">' + esc(v.drivers.join(', ') || 'Tiada pemandu') + '</span></div>';
+      // Each van folds open on tap (owner 12 Dec 2026): closed shows one summary line only.
+      var sum = { all: 0, done: 0, naik: 0, tak: 0, warn: 0 };
+      v.trips.forEach(function (t) { sum.all += t.total; sum.done += t.sampai + t.tak; sum.naik += t.naik; sum.tak += t.tak; if (t.finishedAt && t.inVan.length) sum.warn++; });
+      var open = !!state.openVans[v.van];
+      html += '<div class="sf-vancard card' + (open ? ' is-open' : '') + '"><button class="hd press" data-van="' + esc(v.van) + '"><span class="sf-vanchip">' + I.van + esc(v.van) + '</span>' +
+        '<span class="sf-muted">' + esc(v.drivers.join(', ') || 'Tiada pemandu') + '</span><span class="chev">' + (open ? I.up : I.down) + '</span></button>' +
+        '<div class="sf-pills" style="margin-top:8px"><span class="sf-pill">' + v.trips.length + ' perjalanan · ' + sum.done + '/' + sum.all + '</span>' +
+        (sum.naik ? '<span class="sf-pill ok">Dalam van ' + sum.naik + '</span>' : '') + (sum.tak ? '<span class="sf-pill no">Tak datang ' + sum.tak + '</span>' : '') +
+        (sum.warn ? '<span class="sf-pill no">' + I.warn + 'Amaran</span>' : '') + '</div>';
+      if (!open) { html += '</div>'; return; }
       v.trips.forEach(function (t) {
         var done = t.sampai + t.tak, pct = t.total ? Math.round(done / t.total * 100) : 0;
         html += '<div class="sf-vtrip"><div class="row"><b>' + esc((t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time)) + '</b><span class="sf-muted">' + done + '/' + t.total + '</span></div>' +
@@ -316,6 +325,7 @@
       html += '</div>';
     });
     app.innerHTML = html + '</div>';
+    app.querySelectorAll('[data-van]').forEach(function (b) { b.onclick = function () { buzz(); var k = b.getAttribute('data-van'); state.openVans[k] = !state.openVans[k]; var y = window.scrollY; render(); window.scrollTo(0, y); }; });
   }
 
   function renderSummary(cls) {
@@ -508,7 +518,7 @@
 
   function logout(expired) {
     [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_QUEUE].forEach(function (k) { localStorage.removeItem(k); });
-    state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
+    state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', openVans: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
 
