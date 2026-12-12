@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.5';
+  var VERSION = '2.5.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -114,7 +114,7 @@
   // ---------- Admin notifications (owner 13 Dec 2026): Tak datang and trip end, sent by the server as Web Push ----------
   var VAPID = 'BI7zwtaFTA1ZWUv5y2D7JQMbrj21uKDSNnj_qijaSKAdpkKMDvwPNr7t_-pxSjioRQEd9QKRCk63f9kaQUcYZ5Q';
   var KEY_PUSH = 'salutStaff.push';
-  var PUSH = Object.assign({ absent: false, finish: false }, readJson(KEY_PUSH) || {});
+  var PUSH = Object.assign({ naik: false, sampai: false, absent: false, finish: false }, readJson(KEY_PUSH) || {});
   function canPush() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   function pushNote() {
     if (canPush()) return '';
@@ -122,7 +122,7 @@
   }
   function setPush(kind, on) {
     var want = Object.assign({}, PUSH); want[kind] = on;
-    var any = want.absent || want.finish;
+    var any = want.naik || want.sampai || want.absent || want.finish;
     return navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (sub) {
         if (!any) return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return api('pushsub', { off: true, sub: sub ? sub.toJSON() : {} }); });
@@ -130,7 +130,7 @@
         return ask.then(function (perm) {
           if (perm !== 'granted') throw new Error('DENIED');
           return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(VAPID) });
-        }).then(function (s2) { return api('pushsub', { sub: s2.toJSON(), absent: want.absent, finish: want.finish }); });
+        }).then(function (s2) { return api('pushsub', { sub: s2.toJSON(), naik: want.naik, sampai: want.sampai, absent: want.absent, finish: want.finish }); });
       });
     }).then(function (res) {
       if (!res || !res.ok) throw new Error(res && res.error || 'FAIL');
@@ -141,7 +141,7 @@
   function firstName(n) { return String(n || '').split(' ')[0]; }
   var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
   function niceDate(iso) { var p = String(iso || today()).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
-  function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 14 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
+  function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 13 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
   function initials(name) { var w = String(name || '?').replace(/\b(bin|binti|bt|b|a\/l|a\/p)\b\.?/gi, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
   var AV = ['#e9a21b', '#0f8b8d', '#2563eb', '#db2777', '#7c3aed', '#16a34a', '#ea580c', '#0891b2'];
   function avColor(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AV[h % AV.length]; }
@@ -609,8 +609,10 @@
       '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>' +
       (isAdmin() ? '<div class="sf-section">Notifikasi admin</div><div class="sf-group card sf-settings">' +
         (pushNote() ? '<div class="sf-setrow"><div class="sf-muted" style="margin:0">' + esc(pushNote()) + '</div></div>' :
-        '<button class="sf-item press" data-push="absent"><span class="k">Pelajar tak datang</span><span class="sf-switch' + (PUSH.absent ? ' on' : '') + '"><i></i></span></button>' +
-        '<button class="sf-item press" data-push="finish"><span class="k">Perjalanan tamat</span><span class="sf-switch' + (PUSH.finish ? ' on' : '') + '"><i></i></span></button>') +
+        [['naik', '🚌 Pelajar naik van'], ['sampai', '✅ Pelajar sampai'], ['absent', '⚠️ Pelajar tak datang'], ['finish', '🏁 Perjalanan tamat']].map(function (x) {
+          return '<button class="sf-item press" data-push="' + x[0] + '"><span class="k">' + x[1] + '</span><span class="sf-switch' + (PUSH[x[0]] ? ' on' : '') + '"><i></i></span></button>';
+        }).join('') +
+        (isDriver() ? '<div class="sf-setrow"><div class="sf-muted" style="margin:0">Notifikasi untuk van anda sendiri tidak dihantar ke telefon ini.</div></div>' : '')) +
         '</div>' : '');
   }
   function changePin() {
@@ -685,7 +687,11 @@
     app.querySelectorAll('[data-mark]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-id'), status = b.getAttribute('data-mark'), s = findStudent(t.key, id);
-        if (status === '' && !confirm('Batalkan tanda untuk ' + s.name + '?')) return;
+        // Undo a mark: ask in a bottom panel (a browser confirm box does not show everywhere) (owner 13 Dec 2026)
+        if (status === '' && !b.confirmed) {
+          return sheet('Batal tanda?', '<div class="sf-muted" style="margin:4px 0 12px">' + esc(s.name) + ' akan kembali ke "Belum".</div>',
+            [['Kembali', closeSheet, 'sec'], ['Batal tanda', function () { closeSheet(); b.confirmed = true; b.onclick(); b.confirmed = false; }, 'danger']]);
+        }
         var prev = s.status;
         buzz(); chime(status); s.status = status; if (status === 'Sampai' || status === 'Tak datang') state.open = '';
         enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: id, status: status } });
