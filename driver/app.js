@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.2.5';
+  var VERSION = '2.3';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -44,7 +44,24 @@
     var dark = SET.theme === 'dark' || (SET.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   }
-  function buzz() { if (SET.haptic && navigator.vibrate) navigator.vibrate(12); }
+  // Haptic tap. Android: the vibration API. iPhone (iOS 18+): web pages cannot vibrate, but toggling a hidden iOS
+  // "switch" checkbox gives the same light tap the system switches give (owner 13 Dec 2026).
+  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var tapLabel = null;
+  function canBuzz() { return !!navigator.vibrate || IOS; }
+  function buzz() {
+    if (!SET.haptic) return;
+    if (navigator.vibrate) { navigator.vibrate(12); return; }
+    if (!IOS) return;
+    if (!tapLabel) {
+      tapLabel = document.createElement('label'); tapLabel.setAttribute('aria-hidden', 'true');
+      tapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      tapLabel.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(tapLabel);
+    }
+    tapLabel.click();
+  }
+  function greet() { var h = new Date().getHours(); return h < 12 ? 'Selamat pagi' : h < 14 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'; }
+  function firstName(n) { return String(n || '').split(' ')[0]; }
   var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
   function niceDate(iso) { var p = String(iso || today()).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
   function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 14 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
@@ -288,7 +305,7 @@
 
   function renderToday(cls) {
     brandBar(); tabs(true);
-    var d = state.data, hour = new Date().getHours(), hello = hour < 12 ? 'Selamat pagi' : hour < 19 ? 'Selamat petang' : 'Selamat malam';
+    var d = state.data, hello = greet();
     var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div>' +
       '<h1 class="sf-large">' + hello + ', ' + esc((d.driver.name || '').split(' ')[0]) + '</h1><div class="sf-sub">' + (d.holiday && d.holiday.off ? 'Hari cuti' : d.trips.length + ' perjalanan hari ini') + '</div>';
     if (d.holiday && d.holiday.off && !state.showAnyway) {
@@ -334,7 +351,7 @@
       if (!t.finishedAt && done < t.total && (t.naik > 0 || (m <= nowMin + 30 && m >= nowMin - 120))) live.push({ v: v, t: t, lbl: lbl, done: done });
       if (t.note) notes.push({ lbl: lbl, note: t.note });
     }); });
-    var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Utama</h1>' +
+    var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">' + greet() + ', ' + esc(firstName((state.driver || {}).name)) + '</h1>' +
       '<div class="sf-sub">' + (off ? 'Cuti: ' + esc(d.holiday.reason) : 'Hari sekolah') + ' · ' + vans.length + ' van · dikemas kini setiap minit</div>' +
       '<div class="sf-stat4"><div class="card"><b>' + tot.all + '</b><span>Jumlah</span></div><div class="card"><b style="color:var(--ok)">' + tot.sampai + '</b><span>Sampai</span></div>' +
       '<div class="card"><b style="color:var(--teal)">' + tot.naik + '</b><span>Dalam van</span></div><div class="card"><b style="color:var(--no)">' + tot.tak + '</b><span>Tak datang</span></div></div>';
@@ -490,7 +507,7 @@
       '<div class="sf-setrow"><div class="k">Saiz tulisan</div>' + seg('text', [['normal', 'Biasa'], ['large', 'Besar'], ['xl', 'Paling besar']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">Tema</div>' + seg('theme', [['auto', 'Ikut telefon'], ['light', 'Cerah'], ['dark', 'Gelap']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">App navigasi</div>' + seg('nav', [['both', 'Dua-dua'], ['waze', 'Waze'], ['google', 'Google Maps']]) + '</div>' +
-      (navigator.vibrate ? '<button class="sf-item press" data-set="haptic"><span class="k">Getaran bila tekan</span><span class="sf-switch' + (SET.haptic ? ' on' : '') + '"><i></i></span></button>' : '') +
+      (canBuzz() ? '<button class="sf-item press" data-set="haptic"><span class="k">Getaran bila tekan</span><span class="sf-switch' + (SET.haptic ? ' on' : '') + '"><i></i></span></button>' : '') +
       '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>';
   }
   function changePin() {
