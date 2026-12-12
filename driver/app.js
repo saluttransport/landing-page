@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.8.2';
+  var VERSION = '1.8.3';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -100,6 +100,8 @@
     if (document.visibilityState !== 'visible' || !state.token || state.sorting || state.page === 'note') return;
     flush(); if (!load.at || Date.now() - load.at > 30000) load();
   }
+  // iOS ignores user-scalable=no: block the pinch gesture itself so the fixed tab bar stays at the bottom
+  ['gesturestart', 'gesturechange'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
   document.addEventListener('visibilitychange', autoRefresh);
   // Admins: refresh every minute while the app is on screen (owner 12 Dec 2026). Skipped while typing or sorting.
   setInterval(function () {
