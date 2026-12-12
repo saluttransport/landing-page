@@ -36,10 +36,10 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 .sf-brandmark { display: inline-flex; align-items: center; gap: 9px; flex: 1; min-width: 0; }
 .sf-brand-icon { display: grid; place-items: center; width: 37px; height: 37px; flex: none; }
 .sf-brand-icon img { width: 100%; height: 100%; object-fit: contain; }
-.sf-wordmark { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 72px; line-height: 1; letter-spacing: 0; }
+.sf-wordmark { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 78px; line-height: 1; letter-spacing: 0; }
 .sf-wordmark b, .sf-wordmark small { display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
-.sf-wordmark b { color: #ef3340; font: 800 18px/1 Poppins, Arial, sans-serif; }
-.sf-wordmark small { color: #86b5ff; font: 700 8px/1.2 "Open Sans", Arial, sans-serif; }
+.sf-wordmark b { color: #ef3340; font: 800 19px/1 Poppins, Arial, sans-serif; }
+.sf-wordmark small { color: #86b5ff; font: 800 11.5px/1.1 "Open Sans", Arial, sans-serif; }   /* bigger DRIVER (owner 12 Dec 2026) */
 .sf-staff { margin-left: 2px; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, .12); font-size: 12px; font-weight: 700; }
 .sf-vanchip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--yellow); color: var(--navy); font-size: 13px; font-weight: 800; }
 .sf-vanchip svg { width: 17px; height: 17px; }
@@ -84,7 +84,7 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 .sf-login { margin-top: 5vh; padding: 26px 20px 22px; text-align: center; }
 .sf-loginmark { display: inline-flex; align-items: center; gap: 12px; margin: 0 auto 12px; padding: 12px 18px 12px 12px; border-radius: 20px; background: var(--navy); }
 .sf-loginmark .sf-brand-icon { width: 60px; height: 60px; }
-.sf-wordmark.big { width: 110px; gap: 5px; } .sf-wordmark.big b { font-size: 28px; } .sf-wordmark.big small { font-size: 11px; }
+.sf-wordmark.big { width: 118px; gap: 6px; } .sf-wordmark.big b { font-size: 28px; } .sf-wordmark.big small { font-size: 16px; }
 .sf-login h1 { font-size: 24px; letter-spacing: -.4px; margin: 4px 0 4px; }
 .sf-field { text-align: left; margin-top: 14px; }
 .sf-field label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 0 6px 4px; }
