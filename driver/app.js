@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.3.1';
+  var VERSION = '2.3.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -60,20 +60,26 @@
     }
     tapLabel.click();
   }
-  // Sound when a pupil is marked (owner 13 Dec 2026, off by default): Naik one "ting", Sampai two rising "ting-ting",
-  // Tak datang one low "tung". Made with Web Audio, no sound files. iPhone stays quiet in silent mode.
+  // Sound when a pupil is marked (owner 13 Dec 2026, off by default; owner chose set C "Loceng", a glass bell):
+  // Naik one bell, Sampai two rising bells, Tak datang one low bell. Made with Web Audio, no sound files.
+  // iPhone stays quiet in silent mode.
   var actx = null;
   function chime(status) {
     if (!SET.sound) return;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
-      var notes = status === 'Naik' ? [[880, 0]] : status === 'Sampai' ? [[880, 0], [1320, .13]] : status === 'Tak datang' ? [[330, 0]] : [];
+      var notes = status === 'Naik' ? [[1047, 0]] : status === 'Sampai' ? [[1047, 0], [1568, .14]] : status === 'Tak datang' ? [[523, 0]] : [];
+      // a bell = the note plus two higher "glass" partials that fade faster
+      var parts = [[1, 1, 5], [2.76, .5, 9], [5.4, .25, 14]];
       notes.forEach(function (n) {
-        var o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + n[1];
-        o.type = 'sine'; o.frequency.value = n[0];
-        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
-        o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.3);
+        parts.forEach(function (p) {
+          var o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + n[1], peak = 0.22 * p[1];
+          o.type = 'sine'; o.frequency.value = n[0] * p[0];
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + 0.003);
+          g.gain.setTargetAtTime(0.0001, t0 + 0.003, 1 / p[2]);
+          o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.85);
+        });
       });
     } catch (e) { /* no sound on this phone */ }
   }
