@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.5.1';
+  var VERSION = '2.5.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -141,7 +141,7 @@
   function firstName(n) { return String(n || '').split(' ')[0]; }
   var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
   function niceDate(iso) { var p = String(iso || today()).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
-  function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 14 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
+  function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 13 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
   function initials(name) { var w = String(name || '?').replace(/\b(bin|binti|bt|b|a\/l|a\/p)\b\.?/gi, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
   var AV = ['#e9a21b', '#0f8b8d', '#2563eb', '#db2777', '#7c3aed', '#16a34a', '#ea580c', '#0891b2'];
   function avColor(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AV[h % AV.length]; }
@@ -687,7 +687,11 @@
     app.querySelectorAll('[data-mark]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-id'), status = b.getAttribute('data-mark'), s = findStudent(t.key, id);
-        if (status === '' && !confirm('Batalkan tanda untuk ' + s.name + '?')) return;
+        // Undo a mark: ask in a bottom panel (a browser confirm box does not show everywhere) (owner 13 Dec 2026)
+        if (status === '' && !b.confirmed) {
+          return sheet('Batal tanda?', '<div class="sf-muted" style="margin:4px 0 12px">' + esc(s.name) + ' akan kembali ke "Belum".</div>',
+            [['Kembali', closeSheet, 'sec'], ['Batal tanda', function () { closeSheet(); b.confirmed = true; b.onclick(); b.confirmed = false; }, 'danger']]);
+        }
         var prev = s.status;
         buzz(); chime(status); s.status = status; if (status === 'Sampai' || status === 'Tak datang') state.open = '';
         enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: id, status: status } });
