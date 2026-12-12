@@ -226,7 +226,10 @@ textarea.sf-input { min-height: 140px; resize: vertical; font-size: 16px; backgr
 
 /* Admin "Semua van" */
 .sf-vancard { padding: 14px; margin: 0 0 12px; }
-.sf-vancard > .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.sf-vancard > .hd { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.sf-vancard > .hd .sf-muted { flex: 1; text-align: right; }
+.sf-vancard > .hd .chev svg { width: 20px; height: 20px; color: var(--muted); }
+.sf-vancard.is-open > .sf-pills { margin-bottom: 4px; }
 .sf-vtrip { padding: 10px 0 4px; }
 .sf-vtrip + .sf-vtrip { border-top: 1px solid var(--line); }
 .sf-vtrip .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
