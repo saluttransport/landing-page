@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.5';
+  var VERSION = '1.6';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -120,17 +120,29 @@
     }
     if (isDriver()) jobs.push(api('today', { date: today() }).then(function (r) { got(r, KEY_DATA, 'data'); }));
     if (isAdmin()) jobs.push(api('overview', { date: today() }).then(function (r) { got(r, KEY_VANS, 'vans'); }));
-    if (isAdmin() && state.tab === 'students') jobs.push(api('students', { date: today() }).then(function (r) { if (r.ok) state.students = r; else if (r.error === 'AUTH') failed = 'AUTH'; }));
     return Promise.all(jobs).then(function () {
       if (failed === 'AUTH') return logout(true);
       if (failed) toast(state.data || state.vans ? 'Guna senarai tersimpan (' + (ERR[failed] || 'tiada sambungan') + ')' : (ERR[failed] || 'Tidak dapat memuatkan senarai.'));
       if (ADMIN_TABS.indexOf(state.tab) >= 0 && !isAdmin()) state.tab = 'today';
       if (!isDriver() && ADMIN_TABS.indexOf(state.tab) < 0 && state.tab !== 'profile') state.tab = 'home';
       render();
+      if (isAdmin()) loadStudents();
     });
   }
   // Admin = may open "Semua van"; driver = has a van of their own. Ummi is both (owner 12 Dec 2026).
   var ADMIN_TABS = ['home', 'vans', 'students'];
+  // Pelajar list: fetched in the background after the main load, so the tab opens at once (owner 12 Dec 2026).
+  function loadStudents() {
+    if (loadStudents.busy) return; loadStudents.busy = true;
+    api('students', { date: today() }).then(function (r) {
+      loadStudents.busy = false;
+      if (!r.ok) return;
+      state.students = r;
+      if (state.tab !== 'students' || state.trip) return;
+      var a = document.activeElement;
+      if (app.querySelector('[data-list]') && a && a.matches && a.matches('[data-q]')) drawStudents(); else render();
+    });
+  }
   function isAdmin() { return !!(state.driver && state.driver.admin); }
   function isDriver() { var d = state.driver; return !!(d && (d.driver === undefined ? !d.admin : d.driver)); }
   function applyQueue() { if (!isDriver() || !state.data || !state.data.trips) return; queue().forEach(function (it) { if (it.action !== 'mark') return; var s = findStudent(it.data.trip, it.data.studentId); if (s) s.status = it.data.status; }); }
@@ -154,7 +166,7 @@
       : isAdmin() ? [['today', I.today, 'Hari ini'], ['home', I.home, 'Utama'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
       : [['today', I.today, 'Hari ini'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']];
     tabbar.innerHTML = '<div class="in">' + T.map(function (x) { return '<button class="sf-tab' + (state.tab === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + x[2] + (x[3] ? '<span class="dot">' + x[3] + '</span>' : '') + '</button>'; }).join('') + '</div>';
-    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); window.scrollTo(0, 0); if (state.tab === 'students' && !state.students) load(); }; });
+    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); window.scrollTo(0, 0); if (state.tab === 'students') loadStudents(); }; });
   }
 
   // ---------- views ----------
