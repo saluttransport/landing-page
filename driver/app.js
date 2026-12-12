@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.9.4';
+  var VERSION = '1.9.5';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -111,21 +111,27 @@
       var kb = vv.height < fullH - 120, b = document.body;
       b.classList.toggle('kb-open', kb);
       // Keyboard open: the app ends at the top of the keyboard. Closed: back to all four edges (no fixed height).
-      if (kb) { b.style.height = Math.round(vv.height) + 'px'; b.style.bottom = 'auto'; } else { b.style.height = ''; b.style.bottom = ''; }
+      if (kb) { b.style.height = Math.round(vv.height) + 'px'; } else { b.style.height = ''; heal(); }
       if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0);
     };
     vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); window.addEventListener('orientationchange', function () { fullH = 0; setTimeout(fit, 300); }); fit();
   }
   window.addEventListener('scroll', function () { if (window.scrollY) window.scrollTo(0, 0); }, { passive: true });
-  // iOS home-screen app: when the app area is left shorter than the screen (after zoom, keyboard or app switch),
-  // nudge WebKit to measure again.
-  var reflow = function () {
-    if (!navigator.standalone || document.body.classList.contains('kb-open')) return;
-    if (window.innerHeight >= screen.height - 2 || window.innerWidth > window.innerHeight) return;
-    window.scrollTo(0, 0); document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = '';
-  };
-  ['pageshow', 'orientationchange', 'focusout'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(reflow, 350); }); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(reflow, 350); });
+  // iOS home-screen app bug (WebKit): after the keyboard (or a zoom) the app area stays shorter than the screen by the
+  // status-bar height (874 -> 812 on the owner's iPhone) and a dark band sits under the tab bar until the app is
+  // force-quit. Hiding and showing the full-height page in one go makes WebKit measure the screen again.
+  var heals = 0;
+  function heal() {
+    if (!navigator.standalone || document.body.classList.contains('kb-open') || window.innerWidth > window.innerHeight) return;
+    if (screen.height - window.innerHeight <= 4) return;
+    var y = app.scrollTop, b = document.body;
+    b.style.display = 'none'; void b.offsetHeight; b.style.display = '';
+    app.scrollTop = y; heals++;
+  }
+  document.addEventListener('focusout', function () { setTimeout(heal, 140); setTimeout(heal, 600); });
+  window.addEventListener('pageshow', function () { setTimeout(heal, 300); });
+  window.addEventListener('resize', function () { setTimeout(heal, 140); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(heal, 300); });
   // iPhone: after the keyboard closes, put the page back so the tab bar sits at the bottom again (owner 13 Dec 2026)
   document.addEventListener('focusout', function () { setTimeout(function () { if (!/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) window.scrollTo(0, 0); }, 60); });
   document.addEventListener('visibilitychange', autoRefresh);
@@ -398,7 +404,7 @@
     el.textContent = 'Semakan skrin: S' + screen.width + 'x' + screen.height + ' W' + window.innerWidth + 'x' + window.innerHeight +
       ' V' + (vv ? Math.round(vv.height) + '/' + Math.round(vv.offsetTop) : '-') + ' H' + document.documentElement.clientHeight +
       ' B' + Math.round(bd.top) + '-' + Math.round(bd.bottom) + ' T' + Math.round(tb.bottom) + ' SA' + st + '/' + sb +
-      ' ' + (navigator.standalone ? 'app' : 'web') + ' ' + (at ? at.tagName.toLowerCase() + (at.className ? '.' + String(at.className).split(' ')[0] : '') : '-');
+      ' h' + heals + ' ' + (navigator.standalone ? 'app' : 'web') + ' ' + (at ? at.tagName.toLowerCase() + (at.className ? '.' + String(at.className).split(' ')[0] : '') : '-');
   }
   window.addEventListener('resize', function () { setTimeout(screenCheck, 100); });
 
