@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.8.1';
+  var VERSION = '1.8.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -163,7 +163,7 @@
     if (!show) return;
     var absent = 0; if (state.data && state.data.trips) state.data.trips.forEach(function (t) { absent += counts(t).tak; });
     var T = !isDriver() ? [['home', I.home, 'Utama'], ['vans', I.van, 'Semua van'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
-      : isAdmin() ? [['today', I.today, 'Hari ini'], ['home', I.home, 'Utama'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
+      : isAdmin() ? [['home', I.home, 'Utama'], ['today', I.today, 'Hari ini'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
       : [['today', I.today, 'Hari ini'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']];
     tabbar.innerHTML = '<div class="in">' + T.map(function (x) { return '<button class="sf-tab' + (state.tab === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + x[2] + (x[3] ? '<span class="dot">' + x[3] + '</span>' : '') + '</button>'; }).join('') + '</div>';
     tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); window.scrollTo(0, 0); if (state.tab === 'students') loadStudents(); }; });
@@ -200,7 +200,7 @@
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
         if (!res.ok) return renderLogin(ERR[res.error] || 'Tidak dapat log masuk. Cuba lagi.');
-        state.token = res.token; state.driver = res.driver; state.tab = isDriver() ? 'today' : 'home'; localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
+        state.token = res.token; state.driver = res.driver; state.tab = isAdmin() ? 'home' : 'today';   // Utama first for admins (owner 13 Dec 2026) localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
         render(); load();
       });
     });
@@ -603,6 +603,6 @@
 
   // ---------- start ----------
   if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/driver/sw.js', { scope: '/driver/' }).catch(function () {});
-  if (state.token && !isDriver()) state.tab = 'home';
+  if (state.token && isAdmin()) state.tab = 'home';
   if (state.token) { render(); load(); flush(); } else renderLogin();
 })();
