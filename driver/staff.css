@@ -278,3 +278,7 @@ body.kb-open .sf-tabbar { display: none; }
 html { background: var(--navy); }   /* iPhone colours the status bar from this (owner 13 Dec 2026) */
 body { background: var(--navy); }   /* iOS 26/27 tints the status bar from the page background (owner 13 Dec 2026) */
 #app.sf-main { background: var(--bg); }
+/* Login: navy all the way up to the status bar so it looks seamless (owner 13 Dec 2026) */
+body.is-login #app.sf-main { background: var(--navy); }
+body.is-login .sf-login { background: rgba(255, 255, 255, .06); box-shadow: none; }
+body.is-login .sf-loginmark { background: rgba(0, 0, 0, .18); }
