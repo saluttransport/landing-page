@@ -329,3 +329,11 @@ html[data-text="xl"] #app.sf-main > * { zoom: 1.25; }
 .sf-switch { transition: background .25s; } .sf-switch i { transition: transform .3s cubic-bezier(.22, .9, .3, 1); }
 
 .sf-login .sf-help { color: var(--yellow); font-weight: 700; text-decoration: none; }
+/* Search: ⊗ clear button at the right, like the iPhone search bar (owner 13 Dec 2026) */
+.sf-search .sf-input { padding-right: 46px; }
+.sf-search input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.sf-clear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border: 0; border-radius: 50%; padding: 0;
+  display: grid; place-items: center; background: var(--muted); color: var(--card); cursor: pointer; animation: sfPop .18s ease-out; }
+.sf-clear[hidden] { display: none; }
+.sf-clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+@keyframes sfPop { from { transform: translateY(-50%) scale(.6); opacity: 0; } to { transform: translateY(-50%) scale(1); opacity: 1; } }

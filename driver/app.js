@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.2.2';
+  var VERSION = '2.2.5';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -215,27 +215,16 @@
     if (document.querySelector('[data-sheet]')) { closeSheet(); if (backBtn()) history.pushState({ sub: 1 }, ''); return; }
     var b = backBtn(); if (b) b.click();
   });
-  function goBack() { if (history.state && history.state.sub) history.back(); else { var b = backBtn(); if (b) b.click(); } }
-  // Swipe from the left edge to the right (like iPhone apps). The page follows the finger.
-  (function () {
-    var x0 = 0, y0 = 0, on = false, dx = 0;
-    document.addEventListener('touchstart', function (e) {
-      var t = e.touches[0]; on = e.touches.length === 1 && t.clientX < 28 && !!backBtn() && !document.querySelector('[data-sheet]');
-      x0 = t.clientX; y0 = t.clientY; dx = 0;
-    }, { passive: true });
-    document.addEventListener('touchmove', function (e) {
-      if (!on) return; var t = e.touches[0]; dx = t.clientX - x0;
-      if (Math.abs(t.clientY - y0) > Math.max(30, dx)) { on = false; app.style.transform = ''; return; }
-      if (dx > 0) { app.style.transition = 'none'; app.style.transform = 'translateX(' + Math.min(dx, window.innerWidth) * 0.6 + 'px)'; }
-    }, { passive: true });
-    document.addEventListener('touchend', function () {
-      if (!on) return; on = false;
-      app.style.transition = 'transform .18s ease-out'; app.style.transform = '';
-      setTimeout(function () { app.style.transition = ''; }, 200);
-      // iOS may also do its own back on this swipe: then popstate has already run, so do nothing more.
-      if (dx > 70) setTimeout(function () { if (Date.now() - lastPop > 400) { buzz(); goBack(); } }, 60);
-    }, { passive: true });
-  })();
+  // Tap anywhere outside a text box to close the keyboard (owner 13 Dec 2026)
+  document.addEventListener('pointerdown', function (e) {
+    var a = document.activeElement;
+    if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, label, [data-clear]')) return;
+    a.blur();
+  }, true);
+  // Swipe back: no custom gesture. iPhone home-screen apps (iOS 26+) and Android already swipe back through history,
+  // and the history entry above makes that swipe return to the page before. A custom swipe on top of the phone's own
+  // made the page move twice (owner 13 Dec 2026).
   function tabs(show) {
     tabbar.hidden = !show; app.classList.toggle('no-tabs', !show); if (show) document.body.classList.remove('is-login');
     if (!show) return;
@@ -368,9 +357,13 @@
     var d = state.students;
     app.innerHTML = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Pelajar</h1>' +
       '<div class="sf-sub">' + d.students.length + ' pelajar Active ada van</div>' +
-      '<div class="sf-search">' + I.search + '<input class="sf-input" data-q type="search" placeholder="Cari nama, ID atau sekolah" value="' + esc(state.q) + '" autocomplete="off"></div><div data-list></div></div>';
+      '<div class="sf-search">' + I.search + '<input class="sf-input" data-q type="search" placeholder="Cari nama, ID atau sekolah" value="' + esc(state.q) + '" autocomplete="off"><button type="button" class="sf-clear" data-clear aria-label="Padam carian"' + (state.q ? '' : ' hidden') + '><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></div><div data-list></div></div>';
     var q = app.querySelector('[data-q]');
-    q.oninput = function () { state.q = q.value; drawStudents(); };
+    var clr = app.querySelector('[data-clear]');
+    q.oninput = function () { state.q = q.value; clr.hidden = !q.value; drawStudents(); };
+    // ⊗ clears the search, like the iPhone search bar (owner 13 Dec 2026); the keyboard stays open for a new search
+    clr.onpointerdown = function (e) { e.preventDefault(); };
+    clr.onclick = function () { buzz(); q.value = ''; state.q = ''; clr.hidden = true; drawStudents(); q.focus(); };
     drawStudents();
   }
   function legText(l) {
