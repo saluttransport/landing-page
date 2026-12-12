@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.2.1';
+  var VERSION = '2.2.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -280,7 +280,7 @@
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
       '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
       '<button class="sf-btn press" type="submit">Log masuk</button>' + (err ? '<div class="sf-error">' + esc(err) + '</div>' : '') +
-      '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? Hubungi admin.</p></form></div>';
+      '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? <a class="sf-help" href="https://wa.me/' + OFFICE_PHONE + '?text=' + encodeURIComponent('Salam admin, saya terlupa PIN app Salut Driver.') + '" target="_blank" rel="noopener">Hubungi admin di WhatsApp</a></p></form></div>';
     app.querySelector('[data-login]').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
