@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.5.2';
+  var VERSION = '2.5.3';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -120,21 +120,33 @@
     if (canPush()) return '';
     return IOS ? 'Untuk notifikasi di iPhone, buka app dari ikon di skrin utama (Add to Home Screen), iOS 16.4 ke atas.' : 'Telefon atau browser ini tidak menyokong notifikasi.';
   }
-  function setPush(kind, on) {
-    var want = Object.assign({}, PUSH); want[kind] = on;
-    var any = want.naik || want.sampai || want.absent || want.finish;
+  // Switches answer at once (owner 13 Dec 2026: on/off felt slow). The choice is saved on the phone straight away and
+  // sent to the server a moment later, one request for several quick taps. Only the first switch-on waits, because the
+  // phone has to ask for permission and register for notifications.
+  var pushTimer = null, pushSent = JSON.stringify(PUSH);
+  document.addEventListener('visibilitychange', function () { if (document.hidden && pushTimer) { clearTimeout(pushTimer); pushTimer = null; pushSync(); } });
+  function pushAny(p) { return p.naik || p.sampai || p.absent || p.finish; }
+  function pushReady() {
     return navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (sub) {
-        if (!any) return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return api('pushsub', { off: true, sub: sub ? sub.toJSON() : {} }); });
+        if (sub) return sub;
         var ask = Notification.permission === 'granted' ? Promise.resolve('granted') : Notification.requestPermission();
         return ask.then(function (perm) {
           if (perm !== 'granted') throw new Error('DENIED');
-          return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(VAPID) });
-        }).then(function (s2) { return api('pushsub', { sub: s2.toJSON(), naik: want.naik, sampai: want.sampai, absent: want.absent, finish: want.finish }); });
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(VAPID) });
+        });
       });
+    });
+  }
+  function pushSync() {
+    var want = JSON.stringify(PUSH); if (want === pushSent) return;
+    var p = JSON.parse(want);
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (!pushAny(p)) return api('pushsub', { off: true, sub: sub ? sub.toJSON() : {} }).then(function (r) { if (sub && r && r.ok) sub.unsubscribe(); return r; });
+      if (!sub) return { ok: false };
+      return api('pushsub', { sub: sub.toJSON(), naik: p.naik, sampai: p.sampai, absent: p.absent, finish: p.finish });
     }).then(function (res) {
-      if (!res || !res.ok) throw new Error(res && res.error || 'FAIL');
-      PUSH = want; saveJson(KEY_PUSH, PUSH);
+      if (res && res.ok) pushSent = want; else toast('Notifikasi belum dikemas kini. Cuba lagi bila ada internet.');
     });
   }
   function greet() { var h = new Date().getHours(); return h < 12 ? 'Selamat pagi' : h < 14 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'; }
@@ -584,11 +596,13 @@
     app.querySelector('[data-pin]').onclick = function () { buzz(); changePin(); };
     app.querySelectorAll('[data-push]').forEach(function (b) { b.onclick = function () {
       var kind = b.getAttribute('data-push'), sw = b.querySelector('.sf-switch'), on = !PUSH[kind];
-      if (b.busy) return; b.busy = true; buzz(); sw.classList.toggle('on', on);
-      setPush(kind, on).then(function () { toast(on ? 'Notifikasi dihidupkan' : 'Notifikasi dimatikan'); }, function (e) {
-        sw.classList.toggle('on', !on);
+      buzz(); sw.classList.toggle('on', on);
+      var apply = function () { PUSH[kind] = on; saveJson(KEY_PUSH, PUSH); clearTimeout(pushTimer); pushTimer = setTimeout(pushSync, 700); };
+      if (!on) return apply();
+      pushReady().then(apply, function (e) {
+        sw.classList.remove('on');
         toast(e && e.message === 'DENIED' ? 'Notifikasi disekat. Benarkan dalam Settings telefon.' : 'Tidak berjaya. Cuba lagi.');
-      }).then(function () { b.busy = false; });
+      });
     }; });
   }
 
