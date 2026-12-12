@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.2.4';
+  var VERSION = '2.2.5';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -215,6 +215,13 @@
     if (document.querySelector('[data-sheet]')) { closeSheet(); if (backBtn()) history.pushState({ sub: 1 }, ''); return; }
     var b = backBtn(); if (b) b.click();
   });
+  // Tap anywhere outside a text box to close the keyboard (owner 13 Dec 2026)
+  document.addEventListener('pointerdown', function (e) {
+    var a = document.activeElement;
+    if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, label, [data-clear]')) return;
+    a.blur();
+  }, true);
   // Swipe back: no custom gesture. iPhone home-screen apps (iOS 26+) and Android already swipe back through history,
   // and the history entry above makes that swipe return to the page before. A custom swipe on top of the phone's own
   // made the page move twice (owner 13 Dec 2026).
