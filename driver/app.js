@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.3.4';
+  var VERSION = '2.4';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -44,21 +44,10 @@
     var dark = SET.theme === 'dark' || (SET.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   }
-  // Haptic tap. Android: the vibration API. iPhone (iOS 18+): web pages cannot vibrate, but toggling a hidden iOS
-  // "switch" checkbox gives the same light tap the system switches give (owner 13 Dec 2026).
-  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  function canBuzz() { return !!navigator.vibrate || IOS; }
-  function buzz() {
-    if (!SET.haptic) return;
-    if (navigator.vibrate) { navigator.vibrate(12); return; }
-    if (!IOS) return;
-    try {
-      var lb = document.createElement('label'), cb = document.createElement('input');
-      lb.setAttribute('aria-hidden', 'true'); lb.style.display = 'none';
-      cb.type = 'checkbox'; cb.setAttribute('switch', ''); lb.appendChild(cb);
-      document.head.appendChild(lb); lb.click(); document.head.removeChild(lb);
-    } catch (e) { /* no haptics */ }
-  }
+  // Haptic tap: Android only. iPhone does not let web apps vibrate (tried the iOS 18 switch trick, it did not work on
+  // the owner's iPhone, 13 Dec 2026), so the Getaran setting is hidden there; the marking sound confirms instead.
+  function canBuzz() { return !!navigator.vibrate; }
+  function buzz() { if (SET.haptic && navigator.vibrate) navigator.vibrate(12); }
   // Sound when a pupil is marked (owner 13 Dec 2026, off by default). Owner's choice: Naik = set B "Kayu" (a soft
   // marimba note); Sampai = set C "Loceng" two rising glass bells; Tak datang = set C one low bell. Made with Web Audio, no sound files.
   // iPhone stays quiet in silent mode.
@@ -82,6 +71,45 @@
       });
     } catch (e) { /* no sound on this phone */ }
   }
+  // ---------- Kunci Face ID (owner 13 Dec 2026, cara B): the app opens only after Face ID / Touch ID / fingerprint ----------
+  // A passkey on this phone only (WebAuthn, platform authenticator). It locks the screen; it is not the log-in, so the
+  // server is not involved. Locks again after 2 minutes in the background.
+  var KEY_LOCK = 'salutStaff.lockId', lockedAt = 0, hiddenAt = 0;
+  function canLock() { return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); }
+  function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function rnd(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+  function lockOn() { return !!localStorage.getItem(KEY_LOCK); }
+  function enableLock() {
+    var d = state.driver || {};
+    return navigator.credentials.create({ publicKey: {
+      rp: { name: 'Salut Driver', id: location.hostname }, challenge: rnd(32),
+      user: { id: rnd(16), name: d.name || 'Salut Driver', displayName: d.name || 'Salut Driver' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000
+    } }).then(function (c) { localStorage.setItem(KEY_LOCK, b64(c.rawId)); });
+  }
+  function unlockCheck() {
+    return navigator.credentials.get({ publicKey: { challenge: rnd(32), rpId: location.hostname, userVerification: 'required', timeout: 60000,
+      allowCredentials: [{ type: 'public-key', id: unb64(localStorage.getItem(KEY_LOCK)) }] } });
+  }
+  function showLock() {
+    if (!state.token || !lockOn() || document.querySelector('[data-lock]')) return;
+    var el = document.createElement('div'); el.className = 'sf-lock'; el.setAttribute('data-lock', '');
+    el.innerHTML = '<div class="in"><div class="sf-lock-ic">' + I.lock + '</div>' +
+      '<h2>Salut Driver dikunci</h2><p>Buka dengan Face ID atau cap jari.</p>' +
+      '<button class="sf-btn press" data-unlock>Buka</button><button class="sf-textbtn" data-lockout>Log keluar</button><div class="sf-error" data-lockerr hidden></div></div>';
+    document.body.appendChild(el); lockedAt = Date.now();
+    var go = function () {
+      unlockCheck().then(function () { el.remove(); }, function () { var e = el.querySelector('[data-lockerr]'); e.textContent = 'Tidak berjaya. Tekan Buka untuk cuba lagi.'; e.hidden = false; });
+    };
+    el.querySelector('[data-unlock]').onclick = go;
+    el.querySelector('[data-lockout]').onclick = function () { if (confirm('Log keluar? Anda perlu log masuk semula dengan PIN.')) { localStorage.removeItem(KEY_LOCK); el.remove(); logout(); } };
+    setTimeout(go, 300);   // iPhone may ask for a tap first; the Buka button is there for that
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 120000) showLock();
+  });
   function greet() { var h = new Date().getHours(); return h < 12 ? 'Selamat pagi' : h < 14 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'; }
   function firstName(n) { return String(n || '').split(' ')[0]; }
   var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
@@ -119,6 +147,7 @@
     van: '<svg class="ic" viewBox="0 0 24 24"><path d="M3 16V8a2 2 0 0 1 2-2h10l4 4h2v6h-2"/><path d="M3 16h2M9 16h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
     today: '<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9 15l2 2 4-4"/></svg>',
     chart: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
+    lock: '<svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     user: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
     gear: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     help: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14M12 17h.01"/></svg>',
@@ -510,6 +539,12 @@
     app.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () {
       var k = b.getAttribute('data-set'), v = b.getAttribute('data-val');
       buzz();
+      if (k === 'lock') {
+        var sw = b.querySelector('.sf-switch');
+        if (lockOn()) { localStorage.removeItem(KEY_LOCK); sw.classList.remove('on'); toast('Kunci Face ID dimatikan'); return; }
+        enableLock().then(function () { sw.classList.add('on'); toast('Kunci Face ID dihidupkan'); }, function () { toast('Face ID tidak dapat dihidupkan di telefon ini.'); });
+        return;
+      }
       if (k === 'haptic' || k === 'sound') { SET[k] = !SET[k]; b.querySelector('.sf-switch').classList.toggle('on', SET[k]); saveSet(); if (k === 'sound' && SET.sound) chime('Sampai'); return; }
       if (SET[k] === v) return;
       SET[k] = v;
@@ -535,6 +570,7 @@
       '<div class="sf-setrow"><div class="k">App navigasi</div>' + seg('nav', [['both', 'Dua-dua'], ['waze', 'Waze'], ['google', 'Google Maps']]) + '</div>' +
       (canBuzz() ? '<button class="sf-item press" data-set="haptic"><span class="k">Getaran bila tekan</span><span class="sf-switch' + (SET.haptic ? ' on' : '') + '"><i></i></span></button>' : '') +
       '<button class="sf-item press" data-set="sound"><span class="k">Bunyi bila tanda pelajar</span><span class="sf-switch' + (SET.sound ? ' on' : '') + '"><i></i></span></button>' +
+      (canLock() ? '<button class="sf-item press" data-set="lock"><span class="k">Kunci dengan Face ID / cap jari</span><span class="sf-switch' + (lockOn() ? ' on' : '') + '"><i></i></span></button>' : '') +
       '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>';
   }
   function changePin() {
@@ -758,7 +794,7 @@
   }
 
   function logout(expired) {
-    [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_QUEUE].forEach(function (k) { localStorage.removeItem(k); });
+    [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_QUEUE, KEY_LOCK].forEach(function (k) { localStorage.removeItem(k); });
     state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', openVans: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
@@ -799,5 +835,5 @@
   if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/driver/sw.js', { scope: '/driver/' }).catch(function () {});
   applySet();
   if (state.token && isAdmin()) state.tab = 'home';
-  if (state.token) { render(); load(); flush(); } else renderLogin();
+  if (state.token) { render(); load(); flush(); showLock(); } else renderLogin();
 })();
