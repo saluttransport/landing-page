@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.9.8';
+  var VERSION = '1.9.9';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -171,14 +171,14 @@
   function tripTitle(t) { return (t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time); }
 
   // ---------- frame: top bar + tab bar ----------
-  function brandBar() {
+  function brandBar() { document.body.classList.remove('is-login');
     top.innerHTML = '<div class="sf-bar">' + BRAND + (state.driver ? '<span class="sf-vanchip">' + (isDriver() ? I.van + esc(state.driver.van) : I.user + 'Admin') + '</span>' : '') + '</div>';
   }
-  function navBar(title, left, right) {
+  function navBar(title, left, right) { document.body.classList.remove('is-login');
     top.innerHTML = '<div class="sf-nav"><div class="l">' + (left || '') + '</div><h1>' + esc(title) + '</h1><div class="r">' + (right || '') + '</div></div>';
   }
   function tabs(show) {
-    tabbar.hidden = !show; app.classList.toggle('no-tabs', !show);
+    tabbar.hidden = !show; app.classList.toggle('no-tabs', !show); if (show) document.body.classList.remove('is-login');
     if (!show) return;
     var absent = 0; if (state.data && state.data.trips) state.data.trips.forEach(function (t) { absent += counts(t).tak; });
     var T = !isDriver() ? [['home', I.home, 'Utama'], ['vans', I.van, 'Semua van'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
@@ -208,7 +208,7 @@
   function skeleton() { var s = ''; for (var i = 0; i < 3; i++) s += '<div class="sk card"><i style="width:40%"></i><i style="width:70%"></i><i style="width:55%"></i></div>'; return s; }
 
   function renderLogin(err) {
-    top.innerHTML = ''; tabs(false);
+    top.innerHTML = ''; tabs(false); document.body.classList.add('is-login');
     app.innerHTML = '<div class="sf-login card view-in"><div class="sf-loginmark"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="60" height="60"></span><span class="sf-wordmark big" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>D</span><span>R</span><span>I</span><span>V</span><span>E</span><span>R</span></small></span></div><h1>Log masuk pemandu</h1>' +
       '<div class="sf-muted">Guna nombor telefon dan PIN daripada admin.</div><form data-login>' +
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
