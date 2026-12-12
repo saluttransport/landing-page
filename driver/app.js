@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.2.5';
+  var VERSION = '2.3.3';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -28,7 +28,7 @@
   }
   // ---------- Tetapan (owner 13 Dec 2026): kept on this phone only ----------
   var KEY_SET = 'salutStaff.settings';
-  var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, nav: 'both' }, readJson(KEY_SET) || {});
+  var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, nav: 'both', sound: false }, readJson(KEY_SET) || {});
   function saveSet() { saveJson(KEY_SET, SET); applySet(); }
   // Theme: the stylesheet's dark-mode blocks are switched on (dark), off (light) or left to the phone (auto).
   function applySet() {
@@ -44,7 +44,47 @@
     var dark = SET.theme === 'dark' || (SET.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   }
-  function buzz() { if (SET.haptic && navigator.vibrate) navigator.vibrate(12); }
+  // Haptic tap. Android: the vibration API. iPhone (iOS 18+): web pages cannot vibrate, but toggling a hidden iOS
+  // "switch" checkbox gives the same light tap the system switches give (owner 13 Dec 2026).
+  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var tapLabel = null;
+  function canBuzz() { return !!navigator.vibrate || IOS; }
+  function buzz() {
+    if (!SET.haptic) return;
+    if (navigator.vibrate) { navigator.vibrate(12); return; }
+    if (!IOS) return;
+    if (!tapLabel) {
+      tapLabel = document.createElement('label'); tapLabel.setAttribute('aria-hidden', 'true');
+      tapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      tapLabel.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(tapLabel);
+    }
+    tapLabel.click();
+  }
+  // Sound when a pupil is marked (owner 13 Dec 2026, off by default). Owner's choice: Naik = set B "Kayu" (a soft
+  // marimba note); Sampai = set C "Loceng" two rising glass bells; Tak datang = set C one low bell. Made with Web Audio, no sound files.
+  // iPhone stays quiet in silent mode.
+  var actx = null;
+  function chime(status) {
+    if (!SET.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var notes = status === 'Naik' ? [[784, 0]] : status === 'Sampai' ? [[1047, 0], [1568, .14]] : status === 'Tak datang' ? [[523, 0]] : [];
+      // partials [ratio, loudness, fade speed]: marimba = note + a soft wooden overtone; bell = note + two "glass" partials
+      var parts = status === 'Naik' ? [[1, 1.3, 9], [3.9, .45, 30]] : [[1, 1, 5], [2.76, .5, 9], [5.4, .25, 14]];
+      notes.forEach(function (n) {
+        parts.forEach(function (p) {
+          var o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + n[1], peak = 0.22 * p[1];
+          o.type = 'sine'; o.frequency.value = n[0] * p[0];
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + 0.003);
+          g.gain.setTargetAtTime(0.0001, t0 + 0.003, 1 / p[2]);
+          o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.85);
+        });
+      });
+    } catch (e) { /* no sound on this phone */ }
+  }
+  function greet() { var h = new Date().getHours(); return h < 12 ? 'Selamat pagi' : h < 14 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'; }
+  function firstName(n) { return String(n || '').split(' ')[0]; }
   var DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
   function niceDate(iso) { var p = String(iso || today()).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
   function niceTime(t) { if (!t) return 'Masa belum ditetapkan'; var m = /^(\d+):(\d+) (am|pm)$/.exec(t); if (!m) return t; var h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); return m[1] + ':' + m[2] + (h < 12 ? ' pagi' : h < 14 ? ' tengah hari' : h < 19 ? ' petang' : ' malam'); }
@@ -288,7 +328,7 @@
 
   function renderToday(cls) {
     brandBar(); tabs(true);
-    var d = state.data, hour = new Date().getHours(), hello = hour < 12 ? 'Selamat pagi' : hour < 19 ? 'Selamat petang' : 'Selamat malam';
+    var d = state.data, hello = greet();
     var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div>' +
       '<h1 class="sf-large">' + hello + ', ' + esc((d.driver.name || '').split(' ')[0]) + '</h1><div class="sf-sub">' + (d.holiday && d.holiday.off ? 'Hari cuti' : d.trips.length + ' perjalanan hari ini') + '</div>';
     if (d.holiday && d.holiday.off && !state.showAnyway) {
@@ -334,7 +374,7 @@
       if (!t.finishedAt && done < t.total && (t.naik > 0 || (m <= nowMin + 30 && m >= nowMin - 120))) live.push({ v: v, t: t, lbl: lbl, done: done });
       if (t.note) notes.push({ lbl: lbl, note: t.note });
     }); });
-    var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Utama</h1>' +
+    var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">' + greet() + ', ' + esc(firstName((state.driver || {}).name)) + '</h1>' +
       '<div class="sf-sub">' + (off ? 'Cuti: ' + esc(d.holiday.reason) : 'Hari sekolah') + ' · ' + vans.length + ' van · dikemas kini setiap minit</div>' +
       '<div class="sf-stat4"><div class="card"><b>' + tot.all + '</b><span>Jumlah</span></div><div class="card"><b style="color:var(--ok)">' + tot.sampai + '</b><span>Sampai</span></div>' +
       '<div class="card"><b style="color:var(--teal)">' + tot.naik + '</b><span>Dalam van</span></div><div class="card"><b style="color:var(--no)">' + tot.tak + '</b><span>Tak datang</span></div></div>';
@@ -467,7 +507,7 @@
     app.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () {
       var k = b.getAttribute('data-set'), v = b.getAttribute('data-val');
       buzz();
-      if (k === 'haptic') { SET.haptic = !SET.haptic; b.querySelector('.sf-switch').classList.toggle('on', SET.haptic); saveSet(); return; }
+      if (k === 'haptic' || k === 'sound') { SET[k] = !SET[k]; b.querySelector('.sf-switch').classList.toggle('on', SET[k]); saveSet(); if (k === 'sound' && SET.sound) chime('Sampai'); return; }
       if (SET[k] === v) return;
       SET[k] = v;
       var seg = b.parentNode, btns = [].slice.call(seg.querySelectorAll('button')), g = seg.querySelector('.sf-glass');
@@ -490,7 +530,8 @@
       '<div class="sf-setrow"><div class="k">Saiz tulisan</div>' + seg('text', [['normal', 'Biasa'], ['large', 'Besar'], ['xl', 'Paling besar']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">Tema</div>' + seg('theme', [['auto', 'Ikut telefon'], ['light', 'Cerah'], ['dark', 'Gelap']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">App navigasi</div>' + seg('nav', [['both', 'Dua-dua'], ['waze', 'Waze'], ['google', 'Google Maps']]) + '</div>' +
-      (navigator.vibrate ? '<button class="sf-item press" data-set="haptic"><span class="k">Getaran bila tekan</span><span class="sf-switch' + (SET.haptic ? ' on' : '') + '"><i></i></span></button>' : '') +
+      (canBuzz() ? '<button class="sf-item press" data-set="haptic"><span class="k">Getaran bila tekan</span><span class="sf-switch' + (SET.haptic ? ' on' : '') + '"><i></i></span></button>' : '') +
+      '<button class="sf-item press" data-set="sound"><span class="k">Bunyi bila tanda pelajar</span><span class="sf-switch' + (SET.sound ? ' on' : '') + '"><i></i></span></button>' +
       '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>';
   }
   function changePin() {
@@ -544,7 +585,7 @@
     var fb = app.querySelector('[data-finish]'); if (fb) fb.onclick = function () { buzz(); finishTrip(t); };
     var ab = app.querySelector('[data-allarrive]'); if (ab) ab.onclick = function () {
       var list = t.students.filter(function (s) { return s.status === 'Naik'; });
-      buzz(); list.forEach(function (s) { s.status = 'Sampai'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Sampai' } }); });
+      buzz(); chime('Sampai'); list.forEach(function (s) { s.status = 'Sampai'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Sampai' } }); });
       saveJson(KEY_DATA, state.data); keepScroll();
       toast(list.length + ' pelajar: Sampai', function () {
         list.forEach(function (s) { s.status = 'Naik'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Naik' } }); });
@@ -559,7 +600,7 @@
         var id = b.getAttribute('data-id'), status = b.getAttribute('data-mark'), s = findStudent(t.key, id);
         if (status === '' && !confirm('Batalkan tanda untuk ' + s.name + '?')) return;
         var prev = s.status;
-        buzz(); s.status = status; if (status === 'Sampai' || status === 'Tak datang') state.open = '';
+        buzz(); chime(status); s.status = status; if (status === 'Sampai' || status === 'Tak datang') state.open = '';
         enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: id, status: status } });
         saveJson(KEY_DATA, state.data); keepScroll();
         if (status) toast(s.name.split(' ')[0] + ': ' + status, function () {
