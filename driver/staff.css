@@ -282,3 +282,28 @@ body { background: var(--navy); }   /* iOS 26/27 tints the status bar from the p
 body.is-login #app.sf-main { background: var(--navy); }
 body.is-login .sf-login { background: rgba(255, 255, 255, .06); box-shadow: none; }
 body.is-login .sf-loginmark { background: rgba(0, 0, 0, .18); }
+
+/* Floating liquid-glass tab bar (owner 13 Dec 2026, like Threads): a frosted capsule over the page, and a glass pill
+   that slides under the active tab. The active icon is yellow in light and dark mode. */
+.sf-tabbar { position: absolute; left: 0; right: 0; bottom: 0; background: none; border-top: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+  padding: 0 14px max(10px, env(safe-area-inset-bottom)); pointer-events: none; }
+.sf-tabbar .in { position: relative; max-width: 520px; height: var(--tab-h); padding: 6px; border-radius: 999px; pointer-events: auto;
+  background: rgba(255, 255, 255, .72); border: 1px solid rgba(255, 255, 255, .6);
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: 0 10px 30px rgba(15, 29, 40, .16), inset 0 1px 0 rgba(255, 255, 255, .7); }
+.sf-tab { z-index: 1; border-radius: 999px; transition: color .25s; }
+.sf-tab.on, .sf-tab.on svg { color: var(--yellow); }
+.sf-glass { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / var(--n)); border-radius: 999px; z-index: 0;
+  background: linear-gradient(180deg, rgba(16, 43, 60, .92), rgba(16, 43, 60, .82));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -1px 0 rgba(0, 0, 0, .2), 0 4px 14px rgba(16, 43, 60, .25); }
+.sf-glass.move { transition: transform .42s cubic-bezier(.3, 1.35, .5, 1); animation: sfGlass .42s ease-out; }
+@keyframes sfGlass { 0% { scale: 1 1; } 40% { scale: 1.18 .9; } 100% { scale: 1 1; } }
+@media (prefers-color-scheme: dark) {
+  .sf-tabbar .in { background: rgba(30, 42, 50, .62); border-color: rgba(255, 255, 255, .1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08); }
+  .sf-glass { background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .07));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 4px 14px rgba(0, 0, 0, .3); }
+}
+@media (prefers-reduced-motion: reduce) { .sf-glass.move { transition: none; animation: none; } }
+#app.sf-main:not(.no-tabs) { padding-bottom: calc(var(--tab-h) + 30px + max(10px, env(safe-area-inset-bottom))); }
+.sf-toast { bottom: calc(var(--tab-h) + 24px + max(10px, env(safe-area-inset-bottom))); }
