@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.6';
+  var VERSION = '1.6.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -173,6 +173,7 @@
   function render(anim) {
     var cls = anim === 'push' ? 'view-push' : anim === 'in' ? 'view-in' : '';
     if (!state.token) return renderLogin();
+    if (state.tab === 'profile' && !state.trip && !state.sorting) return renderProfile(cls);   // needs no trip data (admin-only had none: endless loading)
     if (state.tab === 'students' && isAdmin()) return state.students ? renderStudents(cls) : (brandBar(), tabs(true), app.innerHTML = skeleton());
     var needVans = state.tab === 'vans' || state.tab === 'home' || (!isDriver() && state.tab !== 'profile');
     if (needVans ? !state.vans : !state.data) { brandBar(); tabs(true); app.innerHTML = skeleton(); return; }
