@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.9.9';
+  var VERSION = '2.0';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -184,7 +184,13 @@
     var T = !isDriver() ? [['home', I.home, 'Utama'], ['vans', I.van, 'Semua van'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
       : isAdmin() ? [['home', I.home, 'Utama'], ['today', I.today, 'Hari ini'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
       : [['today', I.today, 'Hari ini'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']];
-    tabbar.innerHTML = '<div class="in">' + T.map(function (x) { return '<button class="sf-tab' + (state.tab === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + x[2] + (x[3] ? '<span class="dot">' + x[3] + '</span>' : '') + '</button>'; }).join('') + '</div>';
+    var idx = 0; T.forEach(function (x, i) { if (state.tab === x[0]) idx = i; });
+    tabbar.innerHTML = '<div class="in" style="--n:' + T.length + '"><span class="sf-glass" aria-hidden="true"></span>' + T.map(function (x) { return '<button class="sf-tab' + (state.tab === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + x[2] + (x[3] ? '<span class="dot">' + x[3] + '</span>' : '') + '</button>'; }).join('') + '</div>';
+    // Liquid-glass pill under the active tab: it slides from the last tab to the new one (owner 13 Dec 2026)
+    var g = tabbar.querySelector('.sf-glass'), from = tabs.last == null ? idx : tabs.last;
+    g.style.transform = 'translateX(' + from * 100 + '%)';
+    if (from !== idx) requestAnimationFrame(function () { requestAnimationFrame(function () { g.classList.add('move'); g.style.transform = 'translateX(' + idx * 100 + '%)'; }); });
+    tabs.last = idx;
     tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); (app.scrollTop = 0); if (state.tab === 'students') loadStudents(); }; });
   }
 
@@ -213,7 +219,7 @@
       '<div class="sf-muted">Guna nombor telefon dan PIN daripada admin.</div><form data-login>' +
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
       '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
-      '<button class="sf-btn press" type="submit">Masuk</button>' + (err ? '<div class="sf-error">' + esc(err) + '</div>' : '') +
+      '<button class="sf-btn press" type="submit">Log masuk</button>' + (err ? '<div class="sf-error">' + esc(err) + '</div>' : '') +
       '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? Hubungi admin.</p></form></div>';
     app.querySelector('[data-login]').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
