@@ -6,11 +6,11 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.3';
+  var VERSION = '1.4';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
-  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), vans: readJson(KEY_VANS), tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
+  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), vans: readJson(KEY_VANS), students: null, q: '', openStu: '', tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
 
   // ---------- small helpers ----------
@@ -39,6 +39,8 @@
 
   // Icons drawn for this app (simple strokes).
   var I = {
+    search: '<svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+    kids: '<svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14.5 19a4 4 0 0 1 6.5-3"/></svg>',
     sun: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3v2M5.6 5.6l1.4 1.4M3 12h2M19 12h2M17 7l1.4-1.4"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M3 19h18"/></svg>',
     home: '<svg class="ic" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>',
     pin: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>',
@@ -99,6 +101,12 @@
     flush(); if (!load.at || Date.now() - load.at > 30000) load();
   }
   document.addEventListener('visibilitychange', autoRefresh);
+  // Admins: refresh every minute while the app is on screen (owner 12 Dec 2026). Skipped while typing or sorting.
+  setInterval(function () {
+    if (!state.token || !isAdmin() || document.visibilityState !== 'visible' || state.sorting || state.page || state.trip) return;
+    var a = document.activeElement; if (a && /INPUT|TEXTAREA/.test(a.tagName)) return;
+    var y = window.scrollY; load().then(function () { window.scrollTo(0, y); });
+  }, 60000);
   window.addEventListener('online', autoRefresh);
 
   // ---------- data ----------
@@ -112,15 +120,17 @@
     }
     if (isDriver()) jobs.push(api('today', { date: today() }).then(function (r) { got(r, KEY_DATA, 'data'); }));
     if (isAdmin()) jobs.push(api('overview', { date: today() }).then(function (r) { got(r, KEY_VANS, 'vans'); }));
+    if (isAdmin() && state.tab === 'students') jobs.push(api('students', { date: today() }).then(function (r) { if (r.ok) state.students = r; else if (r.error === 'AUTH') failed = 'AUTH'; }));
     return Promise.all(jobs).then(function () {
       if (failed === 'AUTH') return logout(true);
       if (failed) toast(state.data || state.vans ? 'Guna senarai tersimpan (' + (ERR[failed] || 'tiada sambungan') + ')' : (ERR[failed] || 'Tidak dapat memuatkan senarai.'));
-      if (state.tab === 'vans' && !isAdmin()) state.tab = 'today';
-      if (state.tab !== 'vans' && state.tab !== 'profile' && !isDriver()) state.tab = 'vans';
+      if (ADMIN_TABS.indexOf(state.tab) >= 0 && !isAdmin()) state.tab = 'today';
+      if (!isDriver() && ADMIN_TABS.indexOf(state.tab) < 0 && state.tab !== 'profile') state.tab = 'home';
       render();
     });
   }
   // Admin = may open "Semua van"; driver = has a van of their own. Ummi is both (owner 12 Dec 2026).
+  var ADMIN_TABS = ['home', 'vans', 'students'];
   function isAdmin() { return !!(state.driver && state.driver.admin); }
   function isDriver() { var d = state.driver; return !!(d && (d.driver === undefined ? !d.admin : d.driver)); }
   function applyQueue() { if (!isDriver() || !state.data || !state.data.trips) return; queue().forEach(function (it) { if (it.action !== 'mark') return; var s = findStudent(it.data.trip, it.data.studentId); if (s) s.status = it.data.status; }); }
@@ -140,25 +150,26 @@
     tabbar.hidden = !show; app.classList.toggle('no-tabs', !show);
     if (!show) return;
     var absent = 0; if (state.data && state.data.trips) state.data.trips.forEach(function (t) { absent += counts(t).tak; });
-    var T = !isDriver() ? [['vans', I.van, 'Semua van'], ['profile', I.user, 'Profil']]
-      : isAdmin() ? [['today', I.today, 'Hari ini'], ['vans', I.van, 'Semua van'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']]
+    var T = !isDriver() ? [['home', I.home, 'Utama'], ['vans', I.van, 'Semua van'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
+      : isAdmin() ? [['today', I.today, 'Hari ini'], ['home', I.home, 'Utama'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
       : [['today', I.today, 'Hari ini'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']];
     tabbar.innerHTML = '<div class="in">' + T.map(function (x) { return '<button class="sf-tab' + (state.tab === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + x[2] + (x[3] ? '<span class="dot">' + x[3] + '</span>' : '') + '</button>'; }).join('') + '</div>';
-    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); window.scrollTo(0, 0); }; });
+    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); window.scrollTo(0, 0); if (state.tab === 'students' && !state.students) load(); }; });
   }
 
   // ---------- views ----------
   function render(anim) {
     var cls = anim === 'push' ? 'view-push' : anim === 'in' ? 'view-in' : '';
     if (!state.token) return renderLogin();
-    var needVans = state.tab === 'vans' || !isDriver();
+    if (state.tab === 'students' && isAdmin()) return state.students ? renderStudents(cls) : (brandBar(), tabs(true), app.innerHTML = skeleton());
+    var needVans = state.tab === 'vans' || state.tab === 'home' || (!isDriver() && state.tab !== 'profile');
     if (needVans ? !state.vans : !state.data) { brandBar(); tabs(true); app.innerHTML = skeleton(); return; }
     if (state.sorting) return renderSort();
     if (state.page === 'note' && findTrip(state.trip)) return renderNote(findTrip(state.trip));
     if (state.trip && findTrip(state.trip)) return renderTrip(findTrip(state.trip), cls);
     state.trip = ''; state.page = '';
     if (state.tab === 'profile') return renderProfile(cls);
-    if (needVans) return renderVans(cls);
+    if (needVans) return state.tab === 'vans' ? renderVans(cls) : renderHome(cls);
     if (state.tab === 'summary') return renderSummary(cls);
     renderToday(cls);
   }
@@ -176,7 +187,7 @@
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
         if (!res.ok) return renderLogin(ERR[res.error] || 'Tidak dapat log masuk. Cuba lagi.');
-        state.token = res.token; state.driver = res.driver; state.tab = isDriver() ? 'today' : 'vans'; localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
+        state.token = res.token; state.driver = res.driver; state.tab = isDriver() ? 'today' : 'home'; localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
         render(); load();
       });
     });
@@ -220,12 +231,74 @@
     return open.filter(function (t) { return tmin(t.time) >= nowMin - 90; })[0] || null;
   }
 
+  // Admin "Utama" (owner 12 Dec 2026): today's totals, warnings first, trips running now, latest notes.
+  function renderHome(cls) {
+    brandBar(); tabs(true);
+    var d = state.vans, vans = d.vans || [], now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    var tot = { all: 0, sampai: 0, naik: 0, tak: 0 }, warn = [], live = [], notes = [];
+    vans.forEach(function (v) { v.trips.forEach(function (t) {
+      tot.all += t.total; tot.sampai += t.sampai; tot.naik += t.naik; tot.tak += t.tak;
+      var lbl = v.van + ' · ' + (t.leg === 'Pergi' ? 'Pergi ' : 'Balik ') + niceTime(t.time);
+      if (t.finishedAt && t.inVan.length) warn.push(lbl + ': ' + t.inVan.length + ' masih bertanda Naik (' + t.inVan.join(', ') + ')');
+      var done = t.sampai + t.tak, m = tmin(t.time);
+      if (!t.finishedAt && done < t.total && (t.naik > 0 || (m <= nowMin + 30 && m >= nowMin - 120))) live.push({ v: v, t: t, lbl: lbl, done: done });
+      if (t.note) notes.push({ lbl: lbl, note: t.note });
+    }); });
+    var off = d.holiday && d.holiday.off;
+    var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Utama</h1>' +
+      '<div class="sf-sub">' + (off ? 'Cuti: ' + esc(d.holiday.reason) : 'Hari sekolah') + ' · ' + vans.length + ' van · dikemas kini setiap minit</div>' +
+      '<div class="sf-stat4"><div class="card"><b>' + tot.all + '</b><span>Jumlah</span></div><div class="card"><b style="color:var(--ok)">' + tot.sampai + '</b><span>Sampai</span></div>' +
+      '<div class="card"><b style="color:var(--teal)">' + tot.naik + '</b><span>Dalam van</span></div><div class="card"><b style="color:var(--no)">' + tot.tak + '</b><span>Tak datang</span></div></div>';
+    warn.forEach(function (w) { html += '<div class="sf-alert" style="margin:10px 0 0">' + I.warn + '<span>' + esc(w) + '</span></div>'; });
+    html += '<div class="sf-section">Sedang berjalan</div>';
+    html += live.length ? '<div class="sf-group card">' + live.map(function (x) { var pct = x.t.total ? Math.round(x.done / x.t.total * 100) : 0;
+      return '<button class="sf-item press" data-go="vans" style="display:block;text-align:left;width:100%"><div class="row" style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.lbl) + '</b><span class="sf-muted">' + x.done + '/' + x.t.total + '</span></div>' +
+        '<div class="sf-progress" style="margin-top:6px"><i style="width:' + pct + '%"></i></div><div class="sf-small" style="margin-top:4px">' + esc(x.v.drivers.join(', ') || 'Tiada pemandu') + (x.t.naik ? ' · Dalam van ' + x.t.naik : '') + (x.t.tak ? ' · Tak datang ' + x.t.tak : '') + '</div></button>'; }).join('') + '</div>'
+      : '<div class="sf-empty card">' + (off ? 'Hari ini cuti.' : 'Tiada perjalanan sedang berjalan sekarang.') + '</div>';
+    if (notes.length) html += '<div class="sf-section">Nota pemandu</div><div class="sf-group card">' + notes.map(function (n) { return '<div class="sf-item"><div class="k"><div class="sf-name">' + esc(n.lbl) + '</div><div class="sf-small" style="white-space:normal">' + esc(n.note) + '</div></div></div>'; }).join('') + '</div>';
+    html += '<div class="sf-group card" style="margin-top:14px"><button class="sf-item press" data-go="vans"><span class="ico" style="background:var(--navy)">' + I.van + '</span><span class="k">Lihat semua van</span><span class="chev">' + I.chev + '</span></button></div>';
+    app.innerHTML = html + '</div>';
+    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = 'vans'; render('in'); window.scrollTo(0, 0); }; });
+  }
+
+  // Admin "Pelajar" (owner 12 Dec 2026): find a child, see van, time and today's status, call the guardian.
+  function renderStudents(cls) {
+    brandBar(); tabs(true);
+    var d = state.students;
+    app.innerHTML = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Pelajar</h1>' +
+      '<div class="sf-sub">' + d.students.length + ' pelajar Active ada van</div>' +
+      '<div class="sf-search">' + I.search + '<input class="sf-input" data-q type="search" placeholder="Cari nama, ID atau sekolah" value="' + esc(state.q) + '" autocomplete="off"></div><div data-list></div></div>';
+    var q = app.querySelector('[data-q]');
+    q.oninput = function () { state.q = q.value; drawStudents(); };
+    drawStudents();
+  }
+  function legText(l) {
+    var st = l.status === 'Sampai' ? 'Sampai' + (l.sampaiAt ? ' ' + l.sampaiAt : '') : l.status === 'Naik' ? 'Dalam van' + (l.naikAt ? ' sejak ' + l.naikAt : '') : l.status === 'Tak datang' ? 'Tak datang' : 'Belum';
+    return { cls: l.status === 'Sampai' ? 'ok' : l.status === 'Naik' ? 'live' : l.status === 'Tak datang' ? 'no' : '', st: st };
+  }
+  function drawStudents() {
+    var box = app.querySelector('[data-list]'); if (!box) return;
+    var q = state.q.trim().toLowerCase(), list = state.students.students.filter(function (x) { return !q || (x.name + ' ' + x.id + ' ' + x.school).toLowerCase().indexOf(q) >= 0; });
+    if (!list.length) { box.innerHTML = '<div class="sf-empty card">Tiada pelajar dijumpai.</div>'; return; }
+    var shown = list.slice(0, 60);
+    box.innerHTML = '<div class="sf-list card">' + shown.map(function (x) {
+      var open = state.openStu === x.id;
+      var pills = x.legs.map(function (l) { var t = legText(l); return '<span class="sf-pill ' + t.cls + '">' + (l.leg === 'Pergi' ? 'Pergi' : 'Balik') + ': ' + esc(t.st) + '</span>'; }).join('');
+      var row = '<div class="sf-row' + (open ? ' is-open' : '') + '" data-stu="' + esc(x.id) + '"><div class="sf-av" style="background:' + avColor(x.id) + '">' + esc(initials(x.name)) + '</div>' +
+        '<div class="sf-rmain"><div class="sf-name">' + esc(x.name) + '</div><div class="sf-small">' + esc([x.kelas, x.school].filter(Boolean).join(' · ')) + '</div><div class="sf-pills" style="margin-top:5px">' + pills + '</div></div></div>';
+      if (!open) return row;
+      return row + '<div class="sf-detail">' + x.legs.map(function (l) { return '<div class="sf-small" style="white-space:normal;margin-top:4px"><b>' + (l.leg === 'Pergi' ? 'Pergi ' : 'Balik ') + esc(niceTime(l.time)) + '</b> · Van ' + esc(l.van) + ' · ' + esc(l.from) + ' → ' + esc(l.to) + '</div>'; }).join('') +
+        '<div class="sf-small" style="margin-top:4px">' + esc(x.id) + (x.area ? ' · ' + esc(x.area) : '') + '</div>' + contact(x) + '</div>';
+    }).join('') + '</div>' + (list.length > shown.length ? '<div class="sf-muted" style="text-align:center;margin:10px 0">' + (list.length - shown.length) + ' lagi. Taip nama untuk cari.</div>' : '');
+    box.querySelectorAll('[data-stu]').forEach(function (r) { r.onclick = function () { buzz(); var id = r.getAttribute('data-stu'); state.openStu = state.openStu === id ? '' : id; drawStudents(); }; });
+  }
+
   // Admin: every van at once (owner 11 Dec 2026, idea 4). Read only.
   function renderVans(cls) {
     brandBar(); tabs(true);
     var d = state.vans, vans = d.vans || [];
     var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Semua van</h1>' +
-      '<div class="sf-sub">' + (d.holiday && d.holiday.off ? 'Cuti: ' + esc(d.holiday.reason) + ' · ' : '') + vans.length + ' van · dikemas kini automatik bila app dibuka</div>';
+      '<div class="sf-sub">' + (d.holiday && d.holiday.off ? 'Cuti: ' + esc(d.holiday.reason) + ' · ' : '') + vans.length + ' van · dikemas kini setiap minit</div>';
     if (!vans.length) html += '<div class="sf-empty card">Tiada van dengan pelajar Active dalam STUDENT_CONTROL.</div>';
     vans.forEach(function (v) {
       html += '<div class="sf-vancard card"><div class="hd"><span class="sf-vanchip">' + I.van + esc(v.van) + '</span><span class="sf-muted">' + esc(v.drivers.join(', ') || 'Tiada pemandu') + '</span></div>';
@@ -435,7 +508,7 @@
 
   function logout(expired) {
     [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_QUEUE].forEach(function (k) { localStorage.removeItem(k); });
-    state = { token: '', driver: null, data: null, vans: null, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
+    state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
 
@@ -460,6 +533,8 @@
         return { key: t.key, leg: t.leg, time: t.time, total: t.students.length, naik: n.naik.length, sampai: n.sampai, tak: n.tak.length, absent: n.tak, inVan: n.naik, finishedAt: t.finishedAt || '', note: t.note }; }) },
       { van: 'BGL 6186', drivers: ['Roslan'], trips: [{ key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', total: 9, naik: 2, sampai: 5, tak: 1, absent: ['Contoh Tak Datang'], inVan: ['Contoh A', 'Contoh B'], finishedAt: '', note: 'Jalan sesak di Seksyen 3' }] },
       { van: 'WKB 2924', drivers: [], trips: [{ key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', total: 7, naik: 0, sampai: 0, tak: 0, absent: [], inVan: [], finishedAt: '', note: '' }] }] } : { ok: false, error: 'NOT_ADMIN' };
+    else if (action === 'students') res = me.admin ? { ok: true, date: today(), students: db.trips[0].students.map(function (s) { var b = db.trips[1].students.filter(function (x) { return x.id === s.id; })[0];
+      return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, area: s.area, legs: [{ leg: 'Pergi', van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'today') res = { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
     else if (action === 'mark') { db.trips.forEach(function (t) { if (t.key === data.trip) t.students.forEach(function (s) { if (s.id === data.studentId) s.status = data.status; }); }); res = { ok: true }; }
     else if (action === 'order') { var t = db.trips.filter(function (x) { return x.key === data.trip; })[0], pos = {}; data.ids.forEach(function (id, i) { pos[id] = i; }); t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.ordered = true; res = { ok: true }; }
@@ -470,6 +545,6 @@
 
   // ---------- start ----------
   if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/staff/sw.js', { scope: '/staff/' }).catch(function () {});
-  if (state.token && !isDriver()) state.tab = 'vans';
+  if (state.token && !isDriver()) state.tab = 'home';
   if (state.token) { render(); load(); flush(); } else renderLogin();
 })();
