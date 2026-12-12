@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.7';
+  var VERSION = '1.8';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -508,7 +508,14 @@
 
   // Waze / Google Maps to the pickup (Pergi) or drop-off (Balik): the home address, or the transit/school name.
   function navLinks(t, s) {
-    var p = t.leg === 'Pergi' ? s.from : s.to, q = p === 'Rumah' ? s.address : p + ', Bandar Baru Bangi, Selangor';
+    // Pin from tab LOKASI (navLL "lat,lng") when the stop is a transit with a pin; otherwise a search text (owner 12 Dec 2026)
+    var p = t.leg === 'Pergi' ? s.from : s.to;
+    if (s.navLL) {
+      var ll = encodeURIComponent(s.navLL);
+      return '<div class="sf-contact"><a class="nav press" href="https://waze.com/ul?ll=' + ll + '&navigate=yes" target="_blank" rel="noopener">' + I.pin + 'Waze</a>' +
+        '<a class="nav press" href="https://www.google.com/maps/dir/?api=1&destination=' + ll + '" target="_blank" rel="noopener">' + I.pin + 'Google Maps</a></div>';
+    }
+    var q = s.navQ || (p === 'Rumah' ? s.address : p + ', Bandar Baru Bangi, Selangor');
     if (!q) return '';
     var e = encodeURIComponent(q);
     return '<div class="sf-contact"><a class="nav press" href="https://waze.com/ul?q=' + e + '&navigate=yes" target="_blank" rel="noopener">' + I.pin + 'Waze</a>' +
