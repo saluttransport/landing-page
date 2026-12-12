@@ -276,4 +276,5 @@ body.kb-open .sf-tabbar { display: none; }
    and the strip under it shows the page background. Paint that strip in the tab bar's colour so the bar always reaches
    the bottom edge, whatever iOS does (owner 13 Dec 2026). */
 html { background: var(--navy); }   /* iPhone colours the status bar from this (owner 13 Dec 2026) */
-body { background: var(--bg); }
+body { background: var(--navy); }   /* iOS 26/27 tints the status bar from the page background (owner 13 Dec 2026) */
+#app.sf-main { background: var(--bg); }
