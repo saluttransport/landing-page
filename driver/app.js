@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.8.3';
+  var VERSION = '1.9';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -102,12 +102,14 @@
   }
   // iOS ignores user-scalable=no: block the pinch gesture itself so the fixed tab bar stays at the bottom
   ['gesturestart', 'gesturechange'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
+  // iPhone: after the keyboard closes, put the page back so the tab bar sits at the bottom again (owner 13 Dec 2026)
+  document.addEventListener('focusout', function () { setTimeout(function () { if (!/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) window.scrollTo(0, 0); }, 60); });
   document.addEventListener('visibilitychange', autoRefresh);
   // Admins: refresh every minute while the app is on screen (owner 12 Dec 2026). Skipped while typing or sorting.
   setInterval(function () {
     if (!state.token || !isAdmin() || document.visibilityState !== 'visible' || state.sorting || state.page || state.trip) return;
     var a = document.activeElement; if (a && /INPUT|TEXTAREA/.test(a.tagName)) return;
-    var y = window.scrollY; load().then(function () { window.scrollTo(0, y); });
+    var y = app.scrollTop; load().then(function () { (app.scrollTop = y); });
   }, 60000);
   window.addEventListener('online', autoRefresh);
 
@@ -168,7 +170,7 @@
       : isAdmin() ? [['home', I.home, 'Utama'], ['today', I.today, 'Hari ini'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
       : [['today', I.today, 'Hari ini'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']];
     tabbar.innerHTML = '<div class="in">' + T.map(function (x) { return '<button class="sf-tab' + (state.tab === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + x[2] + (x[3] ? '<span class="dot">' + x[3] + '</span>' : '') + '</button>'; }).join('') + '</div>';
-    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); window.scrollTo(0, 0); if (state.tab === 'students') loadStudents(); }; });
+    tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); (app.scrollTop = 0); if (state.tab === 'students') loadStudents(); }; });
   }
 
   // ---------- views ----------
@@ -236,7 +238,7 @@
         (c.tak ? '<span class="sf-pill no">Tak datang ' + c.tak + '</span>' : '') + (t.note ? '<span class="sf-pill">' + I.note + 'Nota</span>' : '') + '</span></span>' + ring(c) + '</button>';
     });
     app.innerHTML = html + '</div>';
-    app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { buzz(); state.trip = b.getAttribute('data-trip'); state.open = ''; state.showDone = false; render('push'); window.scrollTo(0, 0); }; });
+    app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { buzz(); state.trip = b.getAttribute('data-trip'); state.open = ''; state.showDone = false; render('push'); (app.scrollTop = 0); }; });
   }
 
   // The trip to do next: the first one not finished whose time is no more than 90 minutes ago (or still to come).
@@ -275,7 +277,7 @@
     if (notes.length) html += '<div class="sf-section">Nota pemandu</div><div class="sf-group card">' + notes.map(function (n) { return '<div class="sf-item"><div class="k"><div class="sf-name">' + esc(n.lbl) + '</div><div class="sf-small" style="white-space:normal">' + esc(n.note) + '</div></div></div>'; }).join('') + '</div>';
     html += '<div class="sf-group card" style="margin-top:14px"><button class="sf-item press" data-go="vans"><span class="ico" style="background:var(--navy)">' + I.van + '</span><span class="k">Lihat semua van</span><span class="chev">' + I.chev + '</span></button></div>';
     app.innerHTML = html + '</div>';
-    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = 'vans'; render('in'); window.scrollTo(0, 0); }; });
+    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = 'vans'; render('in'); (app.scrollTop = 0); }; });
   }
 
   // Admin "Pelajar" (owner 12 Dec 2026): find a child, see van, time and today's status, call the guardian.
@@ -342,7 +344,7 @@
       html += '</div>';
     });
     app.innerHTML = html + '</div>';
-    app.querySelectorAll('[data-van]').forEach(function (b) { b.onclick = function () { buzz(); var k = b.getAttribute('data-van'); state.openVans[k] = !state.openVans[k]; var y = window.scrollY; render(); window.scrollTo(0, y); }; });
+    app.querySelectorAll('[data-van]').forEach(function (b) { b.onclick = function () { buzz(); var k = b.getAttribute('data-van'); state.openVans[k] = !state.openVans[k]; var y = app.scrollTop; render(); (app.scrollTop = y); }; });
   }
 
   function renderSummary(cls) {
@@ -404,9 +406,9 @@
     html += '<div class="sf-notecard card"><div class="hd"><b>Nota perjalanan</b><button class="sf-textbtn" data-note2>' + (t.note ? 'Ubah' : 'Tulis') + '</button></div>' +
       (t.note ? '<div style="margin-top:6px">' + esc(t.note) + '</div>' : '<div class="sf-muted" style="margin-top:4px">Contoh: hujan lebat, lambat 10 minit.</div>') + '</div></div>';
     app.innerHTML = html;
-    top.querySelector('[data-back]').onclick = function () { buzz(); state.trip = ''; state.open = ''; render('in'); window.scrollTo(0, 0); };
-    top.querySelector('[data-sort]').onclick = function () { buzz(); state.sorting = t.students.map(function (s) { return { id: s.id, name: s.name }; }); render(); window.scrollTo(0, 0); };
-    top.querySelector('[data-note]').onclick = app.querySelector('[data-note2]').onclick = function () { buzz(); state.page = 'note'; render(); window.scrollTo(0, 0); };
+    top.querySelector('[data-back]').onclick = function () { buzz(); state.trip = ''; state.open = ''; render('in'); (app.scrollTop = 0); };
+    top.querySelector('[data-sort]').onclick = function () { buzz(); state.sorting = t.students.map(function (s) { return { id: s.id, name: s.name }; }); render(); (app.scrollTop = 0); };
+    top.querySelector('[data-note]').onclick = app.querySelector('[data-note2]').onclick = function () { buzz(); state.page = 'note'; render(); (app.scrollTop = 0); };
     var sd = app.querySelector('[data-showdone]'); if (sd) sd.onclick = function () { state.showDone = !state.showDone; keepScroll(); };
     var fb = app.querySelector('[data-finish]'); if (fb) fb.onclick = function () { buzz(); finishTrip(t); };
     var ab = app.querySelector('[data-allarrive]'); if (ab) ab.onclick = function () {
@@ -436,7 +438,7 @@
       };
     });
   }
-  function keepScroll() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+  function keepScroll() { var y = app.scrollTop; render(); (app.scrollTop = y); }
 
   // "Tamat perjalanan": if a pupil is still marked Naik (on board, not Sampai), warn first and list them
   // (owner 11 Dec 2026, "budak masih dalam van").
@@ -447,7 +449,7 @@
       var d = new Date(), h = d.getHours(), m = d.getMinutes();
       t.finishedAt = (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' am' : ' pm');
       enqueue({ action: 'finish', data: { date: state.data.date, trip: t.key } }); saveJson(KEY_DATA, state.data);
-      closeSheet(); toast('Perjalanan ditamatkan'); state.trip = ''; render('in'); window.scrollTo(0, 0);
+      closeSheet(); toast('Perjalanan ditamatkan'); state.trip = ''; render('in'); (app.scrollTop = 0);
     }
     function names(list) {
       return '<div class="sf-group card" style="margin-top:10px;max-height:38vh;overflow:auto">' + list.map(function (s) { return '<div class="sf-item"><div class="sf-av" style="width:34px;height:34px;font-size:12.5px;background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div class="k"><div class="sf-name">' + esc(s.name) + '</div><div class="sf-small">' + esc(place(t, s)) + '</div></div></div>'; }).join('') + '</div>';
@@ -540,7 +542,7 @@
         '<button class="press" aria-label="Alih ke atas" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>' + I.up + '</button><button class="press" aria-label="Alih ke bawah" data-down="' + i + '"' + (i === list.length - 1 ? ' disabled' : '') + '>' + I.down + '</button></div>';
     });
     app.innerHTML = html;
-    function move(i, j) { buzz(); var x = list[i]; list[i] = list[j]; list[j] = x; var y = window.scrollY; renderSort(j); window.scrollTo(0, y); }
+    function move(i, j) { buzz(); var x = list[i]; list[i] = list[j]; list[j] = x; var y = app.scrollTop; renderSort(j); (app.scrollTop = y); }
     app.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { var i = +b.getAttribute('data-up'); move(i, i - 1); }; });
     app.querySelectorAll('[data-down]').forEach(function (b) { b.onclick = function () { var i = +b.getAttribute('data-down'); move(i, i + 1); }; });
     top.querySelector('[data-cancel]').onclick = function () { state.sorting = null; render(); };

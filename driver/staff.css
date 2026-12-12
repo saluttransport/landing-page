@@ -255,3 +255,17 @@ textarea.sf-input { min-height: 140px; resize: vertical; font-size: 16px; backgr
 .sf-allarrive { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; border: 0; border-radius: 14px; padding: 13px; margin: 0 0 12px; font-weight: 700; font-size: 15px; cursor: pointer; background: var(--blue); color: #fff; }
 .sf-late { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--amber-soft); color: #8a5a00; font-size: 14px; font-weight: 600; }
 .sf-late svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+
+/* App shell (owner 13 Dec 2026): header and tab bar are fixed parts of the screen and only the middle scrolls.
+   On iPhone this keeps the tab bar at the bottom after zooming, scrolling or closing the keyboard. */
+html, body { height: 100%; overflow: hidden; }
+body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; overscroll-behavior: none; }
+.sf-top { position: relative; flex: none; }
+.sf-net { position: relative; top: auto; flex: none; }
+#app.sf-main { flex: 1 1 auto; min-height: 0; max-width: none; width: 100%; margin: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: 14px max(14px, calc((100% - 640px) / 2 + 14px)) 28px; box-sizing: border-box; }
+#app.sf-main.no-tabs { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.sf-tabbar { position: relative; flex: none; }
+.sf-toast { bottom: calc(var(--tab-h) + 18px + env(safe-area-inset-bottom)); }
+/* Pelajar: the search box stays at the top while the list scrolls */
+.sf-search { position: sticky; top: -14px; z-index: 5; background: var(--bg); padding: 10px 0 8px; margin: -10px 0 8px; }
