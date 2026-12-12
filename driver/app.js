@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.3';
+  var VERSION = '2.3.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -28,7 +28,7 @@
   }
   // ---------- Tetapan (owner 13 Dec 2026): kept on this phone only ----------
   var KEY_SET = 'salutStaff.settings';
-  var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, nav: 'both' }, readJson(KEY_SET) || {});
+  var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, nav: 'both', sound: false }, readJson(KEY_SET) || {});
   function saveSet() { saveJson(KEY_SET, SET); applySet(); }
   // Theme: the stylesheet's dark-mode blocks are switched on (dark), off (light) or left to the phone (auto).
   function applySet() {
@@ -59,6 +59,23 @@
       tapLabel.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(tapLabel);
     }
     tapLabel.click();
+  }
+  // Sound when a pupil is marked (owner 13 Dec 2026, off by default): Naik one "ting", Sampai two rising "ting-ting",
+  // Tak datang one low "tung". Made with Web Audio, no sound files. iPhone stays quiet in silent mode.
+  var actx = null;
+  function chime(status) {
+    if (!SET.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var notes = status === 'Naik' ? [[880, 0]] : status === 'Sampai' ? [[880, 0], [1320, .13]] : status === 'Tak datang' ? [[330, 0]] : [];
+      notes.forEach(function (n) {
+        var o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + n[1];
+        o.type = 'sine'; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+        o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.3);
+      });
+    } catch (e) { /* no sound on this phone */ }
   }
   function greet() { var h = new Date().getHours(); return h < 12 ? 'Selamat pagi' : h < 14 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'; }
   function firstName(n) { return String(n || '').split(' ')[0]; }
@@ -484,7 +501,7 @@
     app.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () {
       var k = b.getAttribute('data-set'), v = b.getAttribute('data-val');
       buzz();
-      if (k === 'haptic') { SET.haptic = !SET.haptic; b.querySelector('.sf-switch').classList.toggle('on', SET.haptic); saveSet(); return; }
+      if (k === 'haptic' || k === 'sound') { SET[k] = !SET[k]; b.querySelector('.sf-switch').classList.toggle('on', SET[k]); saveSet(); if (k === 'sound' && SET.sound) chime('Sampai'); return; }
       if (SET[k] === v) return;
       SET[k] = v;
       var seg = b.parentNode, btns = [].slice.call(seg.querySelectorAll('button')), g = seg.querySelector('.sf-glass');
@@ -508,6 +525,7 @@
       '<div class="sf-setrow"><div class="k">Tema</div>' + seg('theme', [['auto', 'Ikut telefon'], ['light', 'Cerah'], ['dark', 'Gelap']]) + '</div>' +
       '<div class="sf-setrow"><div class="k">App navigasi</div>' + seg('nav', [['both', 'Dua-dua'], ['waze', 'Waze'], ['google', 'Google Maps']]) + '</div>' +
       (canBuzz() ? '<button class="sf-item press" data-set="haptic"><span class="k">Getaran bila tekan</span><span class="sf-switch' + (SET.haptic ? ' on' : '') + '"><i></i></span></button>' : '') +
+      '<button class="sf-item press" data-set="sound"><span class="k">Bunyi bila tanda pelajar</span><span class="sf-switch' + (SET.sound ? ' on' : '') + '"><i></i></span></button>' +
       '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>';
   }
   function changePin() {
@@ -561,7 +579,7 @@
     var fb = app.querySelector('[data-finish]'); if (fb) fb.onclick = function () { buzz(); finishTrip(t); };
     var ab = app.querySelector('[data-allarrive]'); if (ab) ab.onclick = function () {
       var list = t.students.filter(function (s) { return s.status === 'Naik'; });
-      buzz(); list.forEach(function (s) { s.status = 'Sampai'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Sampai' } }); });
+      buzz(); chime('Sampai'); list.forEach(function (s) { s.status = 'Sampai'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Sampai' } }); });
       saveJson(KEY_DATA, state.data); keepScroll();
       toast(list.length + ' pelajar: Sampai', function () {
         list.forEach(function (s) { s.status = 'Naik'; enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: s.id, status: 'Naik' } }); });
@@ -576,7 +594,7 @@
         var id = b.getAttribute('data-id'), status = b.getAttribute('data-mark'), s = findStudent(t.key, id);
         if (status === '' && !confirm('Batalkan tanda untuk ' + s.name + '?')) return;
         var prev = s.status;
-        buzz(); s.status = status; if (status === 'Sampai' || status === 'Tak datang') state.open = '';
+        buzz(); chime(status); s.status = status; if (status === 'Sampai' || status === 'Tak datang') state.open = '';
         enqueue({ action: 'mark', data: { date: state.data.date, trip: t.key, studentId: id, status: status } });
         saveJson(KEY_DATA, state.data); keepScroll();
         if (status) toast(s.name.split(' ')[0] + ': ' + status, function () {
