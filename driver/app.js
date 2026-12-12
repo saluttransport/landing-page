@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.2';
+  var VERSION = '2.2.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -470,15 +470,25 @@
     tabs(true);
     app.innerHTML = '<div class="' + cls + '">' + settingsHtml() + '</div>';
     top.querySelector('[data-back]').onclick = function () { buzz(); state.page = ''; render('in'); };
+    // Changes happen in place so the glass pill can slide to the new choice (owner 13 Dec 2026)
     app.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () {
       var k = b.getAttribute('data-set'), v = b.getAttribute('data-val');
-      SET[k] = k === 'haptic' ? !SET.haptic : v; saveSet(); buzz(); renderSettings('');
+      buzz();
+      if (k === 'haptic') { SET.haptic = !SET.haptic; b.querySelector('.sf-switch').classList.toggle('on', SET.haptic); saveSet(); return; }
+      if (SET[k] === v) return;
+      SET[k] = v;
+      var seg = b.parentNode, btns = [].slice.call(seg.querySelectorAll('button')), g = seg.querySelector('.sf-glass');
+      btns.forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      g.classList.remove('move'); void g.offsetWidth; g.classList.add('move');
+      g.style.transform = 'translateX(' + btns.indexOf(b) * 100 + '%)';
+      setTimeout(saveSet, k === 'text' ? 260 : 120);
     }; });
     app.querySelector('[data-pin]').onclick = function () { buzz(); changePin(); };
   }
 
   function seg(key, opts) {
-    return '<div class="sf-seg" role="group">' + opts.map(function (o) {
+    var at = 0; opts.forEach(function (o, i) { if (SET[key] === o[0]) at = i; });
+    return '<div class="sf-seg" role="group" style="--n:' + opts.length + '"><span class="sf-glass" aria-hidden="true" style="transform:translateX(' + at * 100 + '%)"></span>' + opts.map(function (o) {
       return '<button type="button" class="press' + (SET[key] === o[0] ? ' on' : '') + '" data-set="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (SET[key] === o[0]) + '">' + o[1] + '</button>';
     }).join('') + '</div>';
   }

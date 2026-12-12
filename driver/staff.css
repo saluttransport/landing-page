@@ -320,3 +320,9 @@ body.is-login .sf-loginmark { background: rgba(0, 0, 0, .18); }
 /* Text size: the page content grows; the top bar and tab bar keep their size */
 html[data-text="large"] #app.sf-main > * { zoom: 1.12; }
 html[data-text="xl"] #app.sf-main > * { zoom: 1.25; }
+/* Tetapan choices: the same sliding glass pill as the tab bar (owner 13 Dec 2026) */
+.sf-seg { position: relative; isolation: isolate; gap: 0; }
+.sf-seg button { position: relative; z-index: 1; background: none !important; box-shadow: none !important; transition: color .25s; }
+.sf-seg button.on { color: var(--yellow); }
+.sf-seg .sf-glass { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 9px; }
+.sf-switch { transition: background .25s; } .sf-switch i { transition: transform .35s cubic-bezier(.3, 1.35, .5, 1); }
