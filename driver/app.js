@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.9.2';
+  var VERSION = '1.9.3';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -117,6 +117,15 @@
     vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); window.addEventListener('orientationchange', function () { fullH = 0; setTimeout(fit, 300); }); fit();
   }
   window.addEventListener('scroll', function () { if (window.scrollY) window.scrollTo(0, 0); }, { passive: true });
+  // iOS home-screen app: when the app area is left shorter than the screen (after zoom, keyboard or app switch),
+  // nudge WebKit to measure again.
+  var reflow = function () {
+    if (!navigator.standalone || document.body.classList.contains('kb-open')) return;
+    if (window.innerHeight >= screen.height - 2 || window.innerWidth > window.innerHeight) return;
+    window.scrollTo(0, 0); document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = '';
+  };
+  ['pageshow', 'orientationchange', 'focusout'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(reflow, 350); }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(reflow, 350); });
   // iPhone: after the keyboard closes, put the page back so the tab bar sits at the bottom again (owner 13 Dec 2026)
   document.addEventListener('focusout', function () { setTimeout(function () { if (!/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) window.scrollTo(0, 0); }, 60); });
   document.addEventListener('visibilitychange', autoRefresh);
