@@ -5,12 +5,12 @@
 // with back, Susun and Nota. Log keluar lives in Profil.
 (function () {
   'use strict';
-  var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '1.2';
+  var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
+  var VERSION = '1.3';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
-  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
+  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), vans: readJson(KEY_VANS), tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
 
   // ---------- small helpers ----------
@@ -104,24 +104,34 @@
   // ---------- data ----------
   function load() {
     load.at = Date.now();
-    return api(isAdmin() ? 'overview' : 'today', { date: today() }).then(function (res) {
-      if (res.ok) { state.data = res; state.driver = res.driver; saveJson(KEY_DATA, res); saveJson(KEY_DRIVER, res.driver); applyQueue(); }
-      else if (res.error === 'AUTH') return logout(true);
-      else if (!state.data) toast(ERR[res.error] || 'Tidak dapat memuatkan senarai.');
-      else toast('Guna senarai tersimpan (' + (ERR[res.error] || 'tiada sambungan') + ')');
+    var jobs = [], failed = '';
+    function got(res, key, field) {
+      if (res.ok) { state[field] = res; state.driver = res.driver; saveJson(key, res); saveJson(KEY_DRIVER, res.driver); if (field === 'data') applyQueue(); }
+      else if (res.error === 'AUTH') failed = 'AUTH';
+      else failed = failed || res.error || 'NETWORK';
+    }
+    if (isDriver()) jobs.push(api('today', { date: today() }).then(function (r) { got(r, KEY_DATA, 'data'); }));
+    if (isAdmin()) jobs.push(api('overview', { date: today() }).then(function (r) { got(r, KEY_VANS, 'vans'); }));
+    return Promise.all(jobs).then(function () {
+      if (failed === 'AUTH') return logout(true);
+      if (failed) toast(state.data || state.vans ? 'Guna senarai tersimpan (' + (ERR[failed] || 'tiada sambungan') + ')' : (ERR[failed] || 'Tidak dapat memuatkan senarai.'));
+      if (state.tab === 'vans' && !isAdmin()) state.tab = 'today';
+      if (state.tab !== 'vans' && state.tab !== 'profile' && !isDriver()) state.tab = 'vans';
       render();
     });
   }
+  // Admin = may open "Semua van"; driver = has a van of their own. Ummi is both (owner 12 Dec 2026).
   function isAdmin() { return !!(state.driver && state.driver.admin); }
-  function applyQueue() { if (isAdmin()) return; queue().forEach(function (it) { if (it.action !== 'mark') return; var s = findStudent(it.data.trip, it.data.studentId); if (s) s.status = it.data.status; }); }
-  function findTrip(key) { return state.data && state.data.trips.filter(function (t) { return t.key === key; })[0]; }
+  function isDriver() { var d = state.driver; return !!(d && (d.driver === undefined ? !d.admin : d.driver)); }
+  function applyQueue() { if (!isDriver() || !state.data || !state.data.trips) return; queue().forEach(function (it) { if (it.action !== 'mark') return; var s = findStudent(it.data.trip, it.data.studentId); if (s) s.status = it.data.status; }); }
+  function findTrip(key) { return state.data && state.data.trips && state.data.trips.filter(function (t) { return t.key === key; })[0]; }
   function findStudent(tripKey, id) { var t = findTrip(tripKey); return t && t.students.filter(function (s) { return s.id === id; })[0]; }
   function counts(t) { var c = { naik: 0, sampai: 0, tak: 0, all: t.students.length }; t.students.forEach(function (s) { if (s.status === 'Naik') c.naik++; if (s.status === 'Sampai') c.sampai++; if (s.status === 'Tak datang') c.tak++; }); c.done = c.sampai + c.tak; return c; }
   function tripTitle(t) { return (t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time); }
 
   // ---------- frame: top bar + tab bar ----------
   function brandBar() {
-    top.innerHTML = '<div class="sf-bar">' + BRAND + (state.driver ? '<span class="sf-vanchip">' + (isAdmin() ? I.user + 'Admin' : I.van + esc(state.driver.van)) + '</span>' : '') + '</div>';
+    top.innerHTML = '<div class="sf-bar">' + BRAND + (state.driver ? '<span class="sf-vanchip">' + (isDriver() ? I.van + esc(state.driver.van) : I.user + 'Admin') + '</span>' : '') + '</div>';
   }
   function navBar(title, left, right) {
     top.innerHTML = '<div class="sf-nav"><div class="l">' + (left || '') + '</div><h1>' + esc(title) + '</h1><div class="r">' + (right || '') + '</div></div>';
@@ -130,7 +140,8 @@
     tabbar.hidden = !show; app.classList.toggle('no-tabs', !show);
     if (!show) return;
     var absent = 0; if (state.data && state.data.trips) state.data.trips.forEach(function (t) { absent += counts(t).tak; });
-    var T = isAdmin() ? [['vans', I.van, 'Semua van'], ['profile', I.user, 'Profil']]
+    var T = !isDriver() ? [['vans', I.van, 'Semua van'], ['profile', I.user, 'Profil']]
+      : isAdmin() ? [['today', I.today, 'Hari ini'], ['vans', I.van, 'Semua van'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']]
       : [['today', I.today, 'Hari ini'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']];
     tabbar.innerHTML = '<div class="in">' + T.map(function (x) { return '<button class="sf-tab' + (state.tab === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + x[2] + (x[3] ? '<span class="dot">' + x[3] + '</span>' : '') + '</button>'; }).join('') + '</div>';
     tabbar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = b.getAttribute('data-tab'); state.trip = ''; render('in'); window.scrollTo(0, 0); }; });
@@ -140,13 +151,14 @@
   function render(anim) {
     var cls = anim === 'push' ? 'view-push' : anim === 'in' ? 'view-in' : '';
     if (!state.token) return renderLogin();
-    if (!state.data) { brandBar(); tabs(true); app.innerHTML = skeleton(); return; }
+    var needVans = state.tab === 'vans' || !isDriver();
+    if (needVans ? !state.vans : !state.data) { brandBar(); tabs(true); app.innerHTML = skeleton(); return; }
     if (state.sorting) return renderSort();
     if (state.page === 'note' && findTrip(state.trip)) return renderNote(findTrip(state.trip));
     if (state.trip && findTrip(state.trip)) return renderTrip(findTrip(state.trip), cls);
     state.trip = ''; state.page = '';
     if (state.tab === 'profile') return renderProfile(cls);
-    if (isAdmin()) return renderVans(cls);
+    if (needVans) return renderVans(cls);
     if (state.tab === 'summary') return renderSummary(cls);
     renderToday(cls);
   }
@@ -164,7 +176,7 @@
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
         if (!res.ok) return renderLogin(ERR[res.error] || 'Tidak dapat log masuk. Cuba lagi.');
-        state.token = res.token; state.driver = res.driver; state.tab = res.driver.admin ? 'vans' : 'today'; localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
+        state.token = res.token; state.driver = res.driver; state.tab = isDriver() ? 'today' : 'vans'; localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
         render(); load();
       });
     });
@@ -211,7 +223,7 @@
   // Admin: every van at once (owner 11 Dec 2026, idea 4). Read only.
   function renderVans(cls) {
     brandBar(); tabs(true);
-    var d = state.data, vans = d.vans || [];
+    var d = state.vans, vans = d.vans || [];
     var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Semua van</h1>' +
       '<div class="sf-sub">' + (d.holiday && d.holiday.off ? 'Cuti: ' + esc(d.holiday.reason) + ' · ' : '') + vans.length + ' van · dikemas kini automatik bila app dibuka</div>';
     if (!vans.length) html += '<div class="sf-empty card">Tiada van dengan pelajar Active dalam STUDENT_CONTROL.</div>';
@@ -253,8 +265,8 @@
   function renderProfile(cls) {
     brandBar(); tabs(true);
     var d = state.driver || {};
-    var html = '<div class="' + cls + '"><h1 class="sf-large">Profil</h1><div class="sf-sub">' + (d.admin ? 'Akaun admin' : 'Akaun pemandu') + '</div>' +
-      '<div class="sf-profile card"><div class="sf-av">' + esc(initials(d.name)) + '</div><div><b>' + esc(d.name) + '</b><span class="sf-vanchip" style="margin-top:6px">' + (d.admin ? I.user + 'Admin' : I.van + esc(d.van)) + '</span></div></div>' +
+    var html = '<div class="' + cls + '"><h1 class="sf-large">Profil</h1><div class="sf-sub">' + (d.admin && isDriver() ? 'Akaun pemandu & admin' : d.admin ? 'Akaun admin' : 'Akaun pemandu') + '</div>' +
+      '<div class="sf-profile card"><div class="sf-av">' + esc(initials(d.name)) + '</div><div><b>' + esc(d.name) + '</b><span class="sf-vanchip" style="margin-top:6px">' + (isDriver() ? I.van + esc(d.van) + (d.admin ? ' · Admin' : '') : I.user + 'Admin') + '</span></div></div>' +
       '<div class="sf-section">Aplikasi</div><div class="sf-group card">' +
       '<button class="sf-item press" data-reload><span class="ico" style="background:var(--teal)">' + I.refresh + '</span><span class="k">Muat semula senarai</span><span class="chev">' + I.chev + '</span></button>' +
       '<a class="sf-item press" href="https://wa.me/' + OFFICE_PHONE + '" target="_blank" rel="noopener"><span class="ico" style="background:#16a34a">' + I.help + '</span><span class="k">Bantuan: WhatsApp admin</span><span class="chev">' + I.chev + '</span></a>' +
@@ -422,8 +434,8 @@
   }
 
   function logout(expired) {
-    [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_QUEUE].forEach(function (k) { localStorage.removeItem(k); });
-    state = { token: '', driver: null, data: null, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
+    [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_QUEUE].forEach(function (k) { localStorage.removeItem(k); });
+    state = { token: '', driver: null, data: null, vans: null, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
 
@@ -438,15 +450,17 @@
         return { id: 'E' + k, name: n, kelas: 'Darjah ' + (k % 6 + 1), school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No ' + (k + 10) + ', Jalan 3/' + (40 + k) + ', Seksyen 3', area: 'Seksyen 3, Jln 3/' + (40 + k), parent: 'Penjaga ' + (k + 1), phones: ['6010000010' + k], notes: k === 3 ? 'Asma, bawa inhaler' : '', status: '', baru: false }; })) },
       { key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', ordered: false, note: '', students: [
         { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'SK Jalan 3', to: 'Rumah', address: 'No 1, Jalan 3/51, Seksyen 3', area: 'Seksyen 3, Jln 3/51', parent: 'Puan Contoh', phones: ['60100000001'], notes: '', status: '', baru: false }] }] };
+    var me = state.driver || { name: 'Demo Pemandu', van: 'WA 2438 U', admin: false, driver: true };
     var res;
     if (action === 'login') res = data.pin === '1234' ? { ok: true, token: 'demo', driver: { name: 'Demo Pemandu', van: 'WA 2438 U' } }
-      : data.pin === '9999' ? { ok: true, token: 'demo-admin', driver: { name: 'Demo Admin', van: 'ADMIN', admin: true } } : { ok: false, error: 'BAD_LOGIN' };
-    else if (action === 'overview') res = { ok: true, date: today(), driver: { name: 'Demo Admin', van: 'ADMIN', admin: true }, holiday: { off: false, reason: '' }, vans: [
+      : data.pin === '9999' ? { ok: true, token: 'demo-admin', driver: { name: 'Demo Admin', van: 'ADMIN', admin: true, driver: false } }
+      : data.pin === '5555' ? { ok: true, token: 'demo-both', driver: { name: 'Demo Ummi', van: 'WA 2438 U', admin: true, driver: true } } : { ok: false, error: 'BAD_LOGIN' };
+    else if (action === 'overview') res = me.admin ? { ok: true, date: today(), driver: me, holiday: { off: false, reason: '' }, vans: [
       { van: 'WA 2438 U', drivers: ['Ummi'], trips: db.trips.map(function (t) { var n = { naik: [], sampai: 0, tak: [] }; t.students.forEach(function (s) { if (s.status === 'Naik') n.naik.push(s.name); if (s.status === 'Sampai') n.sampai++; if (s.status === 'Tak datang') n.tak.push(s.name); });
         return { key: t.key, leg: t.leg, time: t.time, total: t.students.length, naik: n.naik.length, sampai: n.sampai, tak: n.tak.length, absent: n.tak, inVan: n.naik, finishedAt: t.finishedAt || '', note: t.note }; }) },
       { van: 'BGL 6186', drivers: ['Roslan'], trips: [{ key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', total: 9, naik: 2, sampai: 5, tak: 1, absent: ['Contoh Tak Datang'], inVan: ['Contoh A', 'Contoh B'], finishedAt: '', note: 'Jalan sesak di Seksyen 3' }] },
-      { van: 'WKB 2924', drivers: [], trips: [{ key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', total: 7, naik: 0, sampai: 0, tak: 0, absent: [], inVan: [], finishedAt: '', note: '' }] }] };
-    else if (action === 'today') res = { ok: true, date: today(), driver: { name: 'Demo Pemandu', van: 'WA 2438 U' }, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
+      { van: 'WKB 2924', drivers: [], trips: [{ key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', total: 7, naik: 0, sampai: 0, tak: 0, absent: [], inVan: [], finishedAt: '', note: '' }] }] } : { ok: false, error: 'NOT_ADMIN' };
+    else if (action === 'today') res = { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
     else if (action === 'mark') { db.trips.forEach(function (t) { if (t.key === data.trip) t.students.forEach(function (s) { if (s.id === data.studentId) s.status = data.status; }); }); res = { ok: true }; }
     else if (action === 'order') { var t = db.trips.filter(function (x) { return x.key === data.trip; })[0], pos = {}; data.ids.forEach(function (id, i) { pos[id] = i; }); t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.ordered = true; res = { ok: true }; }
     else if (action === 'finish') { db.trips.forEach(function (t) { if (t.key === data.trip) t.finishedAt = data.undo ? '' : '07:15'; }); res = { ok: true }; }
@@ -456,5 +470,6 @@
 
   // ---------- start ----------
   if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/staff/sw.js', { scope: '/staff/' }).catch(function () {});
+  if (state.token && !isDriver()) state.tab = 'vans';
   if (state.token) { render(); load(); flush(); } else renderLogin();
 })();
