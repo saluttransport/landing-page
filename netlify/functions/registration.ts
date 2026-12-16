@@ -94,6 +94,25 @@ async function postRegistrationWithRetry(appsScriptUrl: string, sharedSecret: st
   throw lastError;
 }
 
+// A page translated by the browser (Google Translate) can send the English words instead of the Malay values, for
+// example "Home", "Form 1" or "Morning" (owner 16 Dec 2026: a parent could not submit). Map the common ones back.
+const UNTRANSLATE: Record<string, string> = {
+  home: "Rumah", house: "Rumah", school: "Sekolah", morning: "Pagi", afternoon: "Petang", evening: "Petang",
+  go: "PERGI", "go only": "PERGI", leave: "PERGI", return: "BALIK", back: "BALIK", "go back": "BALIK", "go home": "BALIK", "come back": "BALIK",
+  "go and return": "PERGI DAN BALIK", "go and back": "PERGI DAN BALIK", "go and come back": "PERGI DAN BALIK", "go back and forth": "PERGI DAN BALIK",
+  "round trip": "PERGI DAN BALIK", "return trip": "PERGI DAN BALIK", "to and from": "PERGI DAN BALIK", "go and go back": "PERGI DAN BALIK",
+  "needs review": "Perlu semakan", "need review": "Perlu semakan", "needs checking": "Perlu semakan",
+};
+function untranslate(value: string) {
+  const key = value.trim().toLowerCase().replace(/\s+/g, " ");
+  if (UNTRANSLATE[key]) return UNTRANSLATE[key];
+  let m = key.match(/^(form|level|secondary)\s*(\d)$/);
+  if (m) return `Tingkatan ${m[2]}`;
+  m = key.match(/^(grade|standard|year|class|primary)\s*(\d)$/);
+  if (m) return `Darjah ${m[2]}`;
+  return value;
+}
+
 // Child n's errors name the form field "<field>-n" so the page can open the right child card.
 function validateChild(input: Input, n: number) {
   for (const key of Object.keys(input)) if (!CHILD_FIELDS.has(key)) throw new Error(`UNEXPECTED:${key}`);
@@ -110,19 +129,19 @@ function validateChild(input: Input, n: number) {
   if (!["Lelaki", "Perempuan"].includes(gender)) throw new Error(`INVALID:${field("jantina")}`);
   const school = requireValue(text(input.sekolah, 120), field("sekolah"));
   if (!SCHOOLS.has(school)) throw new Error(`INVALID:${field("sekolah")}`);
-  const schoolLevel2027 = requireValue(text(input.darjahTingkatan2027, 40), field("darjahTingkatan2027"));
+  const schoolLevel2027 = untranslate(requireValue(text(input.darjahTingkatan2027, 40), field("darjahTingkatan2027")));
   if (!SCHOOL_LEVELS_2027.has(schoolLevel2027)) throw new Error(`INVALID:${field("darjahTingkatan2027")}`);
-  const schoolSession = requireValue(text(input.sesiSekolah, 20), field("sesiSekolah"));
+  const schoolSession = untranslate(requireValue(text(input.sesiSekolah, 20), field("sesiSekolah")));
   if (!["Pagi", "Petang"].includes(schoolSession)) throw new Error(`INVALID:${field("sesiSekolah")}`);
-  const tripType = requireValue(text(input.pilihanPerjalanan, 30).toUpperCase(), field("pilihanPerjalanan"));
+  const tripType = untranslate(requireValue(text(input.pilihanPerjalanan, 30), field("pilihanPerjalanan"))).toUpperCase();
   if (!["PERGI", "BALIK", "PERGI DAN BALIK"].includes(tripType)) throw new Error(`INVALID:${field("pilihanPerjalanan")}`);
 
-  const pickupPoint = text(input.pickupPoint, 60);
-  const dropoffPoint = text(input.dropOff, 60);
-  const pergiPickupPoint = text(input.pickupPoint1, 60);
-  const pergiDropoffPoint = text(input.dropOff1, 60);
-  const balikPickupPoint = text(input.pickupPoint2, 60);
-  const balikDropoffPoint = text(input.dropOff2, 60);
+  const pickupPoint = untranslate(text(input.pickupPoint, 60));
+  const dropoffPoint = untranslate(text(input.dropOff, 60));
+  const pergiPickupPoint = untranslate(text(input.pickupPoint1, 60));
+  const pergiDropoffPoint = untranslate(text(input.dropOff1, 60));
+  const balikPickupPoint = untranslate(text(input.pickupPoint2, 60));
+  const balikDropoffPoint = untranslate(text(input.dropOff2, 60));
   const routeValues = tripType === "PERGI DAN BALIK"
     ? [pergiPickupPoint, pergiDropoffPoint, balikPickupPoint, balikDropoffPoint]
     : [pickupPoint, dropoffPoint];
