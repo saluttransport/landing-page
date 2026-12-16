@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.5.3';
+  var VERSION = '2.6.0';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -17,6 +17,8 @@
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function saveJson(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+  // A saved list from another day (owner 16 Dec 2026): never shown or used as today's.
+  function stale(d) { return !!(d && d.date && d.date !== today()); }
   function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   // A short message at the bottom. With undoFn it shows an "Undo" button for 5 seconds (owner 11 Dec 2026: a tap on
   // Naik is easy to make by mistake).
@@ -195,29 +197,55 @@
   var BRAND = '<span class="sf-brandmark" aria-label="Salut Driver"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>D</span><span>R</span><span>I</span><span>V</span><span>E</span><span>R</span></small></span></span>';
 
   // ---------- API ----------
-  function api(action, data) {
+  function api(action, data, tok) {
     if (DEMO) return demoApi(action, data || {});
-    return fetch('/api/staff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: action, data: data || {}, token: state.token }) })
+    var sent = tok !== undefined ? tok : state.token;
+    return fetch('/api/staff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: action, data: data || {}, token: sent }) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'UPSTREAM' }; }); },
-            function () { return { ok: false, error: 'NETWORK' }; });
+            function () { return { ok: false, error: 'NETWORK' }; })
+      .then(function (res) {
+        // The server sends a fresh log-in now and then while the app is used (owner 16 Dec 2026), so it never runs out.
+        if (res && res.token && state.token && sent === state.token && action !== 'login') { state.token = res.token; localStorage.setItem(KEY_TOKEN, res.token); }
+        return res || { ok: false, error: 'UPSTREAM' };
+      });
   }
 
   // ---------- offline queue: marks, order and notes stay on the phone until the server has them ----------
   function queue() { return readJson(KEY_QUEUE) || []; }
-  function enqueue(item) { var q = queue(); q.push(item); saveJson(KEY_QUEUE, q); showSync(); flush(); }
+  // Each item remembers whose it is, so it survives a log-out and is sent after the same person logs in again.
+  function owner() { var d = state.driver || {}; return (d.name || '') + '|' + (d.van || ''); }
+  function enqueue(item) {
+    // A list from another day never writes marks (owner 16 Dec 2026): reload today's list instead.
+    if (item.data && item.data.date && item.data.date !== today()) { toast('Senarai ini bukan untuk hari ini. Memuat senarai hari ini…'); load(); return; }
+    item.who = owner(); var q = queue(); q.push(item); saveJson(KEY_QUEUE, q); showSync(); flush();
+  }
   // "✓ Semua dihantar" / "2 belum dihantar": tells the driver whether the marks have reached the office.
   function syncHtml() { var n = queue().length; return n ? '<span class="sf-sync wait">' + I.refresh + n + ' belum dihantar</span>' : '<span class="sf-sync ok">' + I.check + 'Semua dihantar</span>'; }
   function showSync() { document.querySelectorAll('[data-sync]').forEach(function (el) { el.innerHTML = syncHtml(); }); }
+  // Sent one at a time, in order. A mark leaves the phone only when the server has it, or when the server says it can
+  // never be saved (the pupil or trip is gone, the date is too old). Anything else (no signal, server busy, an error
+  // on the server) keeps it and tries again later, waiting a little longer each time (owner 16 Dec 2026).
+  var NET_TEXT = netEl.textContent, NEVER = { NO_TRIP: 1, NO_STUDENT: 1, BAD_STATUS: 1, NOT_STARTED: 1, OLD_DATE: 1, BAD_REQUEST: 1, NOT_ADMIN: 1 };
   function flush() {
-    if (flush.running) return; var q = queue(); if (!q.length) { netEl.hidden = true; return; }
+    clearTimeout(flush.t);
+    if (flush.running || !state.token) return; var q = queue(); if (!q.length) { netEl.hidden = true; return; }
     flush.running = true;
-    api(q[0].action, q[0].data).then(function (res) {
+    var item = q[0];
+    api(item.action, item.data).then(function (res) {
       flush.running = false;
-      if (res.error === 'NETWORK' || res.error === 'UPSTREAM') { netEl.hidden = false; setTimeout(flush, 8000); return; }
-      var rest = queue().slice(1); saveJson(KEY_QUEUE, rest);
-      if (!res.ok) { if (res.error === 'AUTH') return logout(true); toast(ERR[res.error] || 'Tidak berjaya disimpan.'); load(); }
-      showSync();
-      if (rest.length) flush(); else netEl.hidden = true;
+      if (!res.ok && res.error === 'AUTH') return logout(true);   // the marks stay on the phone for the next log-in
+      if (res.ok || NEVER[res.error]) {
+        var now = queue(); if (now.length && JSON.stringify(now[0]) === JSON.stringify(item)) now.shift(); saveJson(KEY_QUEUE, now);
+        flush.tries = 0;
+        if (!res.ok) { toast(ERR[res.error] || 'Tanda ini tidak dapat disimpan.'); load(); }
+        showSync();
+        if (now.length) flush(); else netEl.hidden = true;
+        return;
+      }
+      flush.tries = (flush.tries || 0) + 1;
+      netEl.textContent = res.error === 'NETWORK' ? NET_TEXT : 'Server sibuk. Tanda disimpan dalam telefon dan akan dihantar semula.';
+      netEl.hidden = false; showSync();
+      flush.t = setTimeout(flush, Math.min(60000, 4000 * Math.pow(2, Math.min(flush.tries - 1, 4))));   // 4, 8, 16, 32, 60 s
     });
   }
   window.addEventListener('online', flush);
@@ -254,6 +282,11 @@
     var y = app.scrollTop; load().then(function () { (app.scrollTop = y); });
   }, 60000);
   window.addEventListener('online', autoRefresh);
+  // The app left open past midnight: load the new day's list within a minute (owner 16 Dec 2026).
+  setInterval(function () {
+    if (!state.token || document.visibilityState !== 'visible' || state.sorting || state.page === 'note') return;
+    if (stale(isDriver() ? state.data : state.vans)) load();
+  }, 60000);
 
   // ---------- data ----------
   function load() {
@@ -268,7 +301,8 @@
     if (isAdmin()) jobs.push(api('overview', { date: today() }).then(function (r) { got(r, KEY_VANS, 'vans'); }));
     return Promise.all(jobs).then(function () {
       if (failed === 'AUTH') return logout(true);
-      if (failed) toast(state.data || state.vans ? 'Guna senarai tersimpan (' + (ERR[failed] || 'tiada sambungan') + ')' : (ERR[failed] || 'Tidak dapat memuatkan senarai.'));
+      var have = isDriver() ? state.data : state.vans;
+      if (failed) toast(have && !stale(have) ? 'Guna senarai tersimpan (' + (ERR[failed] || 'tiada sambungan') + ')' : (ERR[failed] || 'Tidak dapat memuatkan senarai hari ini.'));
       if (ADMIN_TABS.indexOf(state.tab) >= 0 && !isAdmin()) state.tab = 'today';
       if (!isDriver() && ADMIN_TABS.indexOf(state.tab) < 0 && state.tab !== 'profile') state.tab = 'home';
       render();
@@ -339,7 +373,7 @@
   function tabs(show) {
     tabbar.hidden = !show; app.classList.toggle('no-tabs', !show); if (show) document.body.classList.remove('is-login');
     if (!show) return;
-    var absent = 0; if (state.data && state.data.trips) state.data.trips.forEach(function (t) { absent += counts(t).tak; });
+    var absent = 0; if (state.data && state.data.trips && !stale(state.data)) state.data.trips.forEach(function (t) { absent += counts(t).tak; });
     var T = !isDriver() ? [['home', I.home, 'Utama'], ['vans', I.van, 'Semua van'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
       : isAdmin() ? [['home', I.home, 'Utama'], ['today', I.today, 'Hari ini'], ['students', I.kids, 'Pelajar'], ['profile', I.user, 'Profil']]
       : [['today', I.today, 'Hari ini'], ['summary', I.chart, 'Ringkasan', absent], ['profile', I.user, 'Profil']];
@@ -362,6 +396,7 @@
     if (state.tab === 'students' && isAdmin()) return state.students ? renderStudents(cls) : (brandBar(), tabs(true), app.innerHTML = skeleton());
     var needVans = state.tab === 'vans' || state.tab === 'home' || (!isDriver() && state.tab !== 'profile');
     if (needVans ? !state.vans : !state.data) { brandBar(); tabs(true); app.innerHTML = skeleton(); return; }
+    if (stale(needVans ? state.vans : state.data)) { state.trip = ''; state.page = ''; state.sorting = null; return renderStale(needVans ? state.vans : state.data, cls); }
     if (state.sorting) return renderSort();
     if (state.page === 'note' && findTrip(state.trip)) return renderNote(findTrip(state.trip));
     if (state.trip && findTrip(state.trip)) return renderTrip(findTrip(state.trip), cls);
@@ -370,6 +405,17 @@
     if (needVans) return state.tab === 'vans' ? renderVans(cls) : renderHome(cls);
     if (state.tab === 'summary') return renderSummary(cls);
     renderToday(cls);
+  }
+  // The only list on the phone is from another day and today's could not be loaded (owner 16 Dec 2026): say so and
+  // offer to try again. The old list is not shown, so no pupil can be marked on the wrong day.
+  function renderStale(d, cls) {
+    brandBar(); tabs(true);
+    app.innerHTML = '<div class="' + (cls || '') + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(today())) + '</div><h1 class="sf-large">' + greet() + ', ' + esc(firstName((state.driver || {}).name)) + '</h1>' +
+      '<div class="sf-alert" style="margin:12px 0">' + I.warn + '<span>Senarai hari ini belum dapat dimuat. Senarai dalam telefon ialah untuk <b>' + esc(niceDate(d.date)) + '</b>, jadi ia tidak dipaparkan supaya tiada tanda pada tarikh yang salah.</span></div>' +
+      '<div class="sf-empty card"><b>Semak internet, kemudian cuba lagi</b><div class="sf-muted">Senarai akan dimuat sendiri bila ada sambungan.</div>' +
+      '<button class="sf-btn press" data-retry style="margin-top:12px">Cuba lagi</button></div>' +
+      (queue().length ? '<div style="margin:12px 2px" data-sync>' + syncHtml() + '</div>' : '') + '</div>';
+    app.querySelector('[data-retry]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
   }
   function skeleton() { var s = ''; for (var i = 0; i < 3; i++) s += '<div class="sk card"><i style="width:40%"></i><i style="width:70%"></i><i style="width:55%"></i></div>'; return s; }
 
@@ -380,6 +426,7 @@
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
       '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
       '<button class="sf-btn press" type="submit">Log masuk</button>' + (err ? '<div class="sf-error">' + esc(err) + '</div>' : '') +
+      (queue().length ? '<p class="sf-muted" style="margin-top:12px">' + queue().length + ' tanda masih dalam telefon. Ia akan dihantar selepas anda log masuk.</p>' : '') +
       '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? <a class="sf-help" href="https://wa.me/' + OFFICE_PHONE + '?text=' + encodeURIComponent('Salam admin, saya terlupa PIN app Salut Driver.') + '" target="_blank" rel="noopener">Hubungi admin di WhatsApp</a></p></form></div>';
     app.querySelector('[data-login]').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
@@ -387,7 +434,10 @@
         if (!res.ok) return renderLogin(ERR[res.error] || 'Tidak dapat log masuk. Cuba lagi.');
         state.token = res.token; state.driver = res.driver; state.tab = isAdmin() ? 'home' : 'today';   // Utama first for admins (owner 13 Dec 2026)
         localStorage.setItem(KEY_TOKEN, res.token); saveJson(KEY_DRIVER, res.driver);
-        render(); load();
+        // Marks left on the phone by this person are sent now; another person's cannot be sent from this account.
+        var q = queue(), mine = q.filter(function (it) { return !it.who || it.who === owner(); });
+        if (mine.length < q.length) { saveJson(KEY_QUEUE, mine); setTimeout(function () { toast((q.length - mine.length) + ' tanda akaun lain tidak dapat dihantar dari akaun ini.'); }, 600); }
+        render(); load(); flush();
       });
     });
   }
@@ -564,7 +614,10 @@
       '<div class="sf-section">&nbsp;</div><div class="sf-group card"><button class="sf-item danger press" data-logout>Log keluar</button></div></div>';
     app.innerHTML = html;
     app.querySelector('[data-reload]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
-    app.querySelector('[data-logout]').onclick = function () { if (confirm('Log keluar dari Salut Driver?')) logout(); };
+    app.querySelector('[data-logout]').onclick = function () {
+      var n = queue().length;
+      if (confirm(n ? 'Ada ' + n + ' tanda belum dihantar ke pejabat. Ia kekal dalam telefon dan dihantar selepas anda log masuk semula. Log keluar juga?' : 'Log keluar dari Salut Driver?')) logout();
+    };
     app.querySelector('[data-settings]').onclick = function () { buzz(); state.page = 'settings'; render('push'); };
   }
 
@@ -853,8 +906,22 @@
     };
   }
 
+  // Log out (owner 16 Dec 2026): marks not yet sent stay on the phone (KEY_QUEUE is kept), and this phone stops getting
+  // admin notifications: the server is told while the log-in still works, and the phone's subscription is cancelled
+  // (a cancelled one is also removed from NOTIFIKASI the next time a notification is sent).
+  function pushOff(tok, admin) {
+    if (!canPush() || DEMO) return;
+    navigator.serviceWorker.getRegistration('/driver/').then(function (reg) { return reg && reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return;
+      var tell = tok && admin ? api('pushsub', { off: true, sub: sub.toJSON() }, tok) : Promise.resolve();
+      return tell.then(function () { return sub.unsubscribe(); });
+    }).catch(function () {});
+  }
   function logout(expired) {
-    [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_QUEUE, KEY_LOCK].forEach(function (k) { localStorage.removeItem(k); });
+    pushOff(expired ? '' : state.token, isAdmin());
+    clearTimeout(pushTimer); pushTimer = null; clearTimeout(flush.t);
+    PUSH = { naik: false, sampai: false, absent: false, finish: false }; pushSent = JSON.stringify(PUSH);
+    [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_LOCK, KEY_PUSH].forEach(function (k) { localStorage.removeItem(k); });
     state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', openVans: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
