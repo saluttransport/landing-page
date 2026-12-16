@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.6.1';
+  var VERSION = '2.6.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -492,7 +492,7 @@
       // 20 minutes past the trip time and nobody marked yet (owner 12 Dec 2026)
       if (!off && d.date === today() && !t.finishedAt && t.total && !(t.naik + t.sampai + t.tak) && tmin(t.time) <= nowMin - 20) late.push(lbl + ': belum mula (' + (v.drivers.join(', ') || 'tiada pemandu') + ')');
       var done = t.sampai + t.tak, m = tmin(t.time);
-      if (!t.finishedAt && done < t.total && (t.naik > 0 || (m <= nowMin + 30 && m >= nowMin - 120))) live.push({ v: v, t: t, lbl: lbl, done: done });
+      if (!t.finishedAt && done < t.total && (t.naik > 0 || (!off && m <= nowMin + 30 && m >= nowMin - 120))) live.push({ v: v, t: t, lbl: lbl, done: done });
       if (t.note) notes.push({ lbl: lbl, note: t.note });
     }); });
     var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">' + greet() + ', ' + esc(firstName((state.driver || {}).name)) + '</h1>' +
@@ -501,8 +501,11 @@
       '<div class="card"><b style="color:var(--teal)">' + tot.naik + '</b><span>Dalam van</span></div><div class="card"><b style="color:var(--no)">' + tot.tak + '</b><span>Tak datang</span></div></div>';
     warn.forEach(function (w) { html += '<div class="sf-alert" style="margin:10px 0 0">' + I.warn + '<span>' + esc(w) + '</span></div>'; });
     late.forEach(function (w) { html += '<div class="sf-late" style="margin:10px 0 0">' + I.warn + '<span>' + esc(w) + '</span></div>'; });
-    html += '<div class="sf-section">Sedang berjalan</div>';
-    html += live.length ? '<div class="sf-group card">' + live.map(function (x) { var pct = x.t.total ? Math.round(x.done / x.t.total * 100) : 0;
+    // Day off (owner 16 Dec 2026): no "Sedang berjalan" list from the timetable; only a trip someone is really marking
+    // (a replacement class) still shows.
+    if (off && !live.length) html += '<div class="sf-empty card" style="margin-top:14px"><span class="sf-done-ic" style="background:var(--amber-soft);color:#b7791f">' + I.today + '</span><b>Tiada perjalanan hari ini (cuti sekolah)</b><div class="sf-muted">' + esc(d.holiday.reason) + '.</div></div>';
+    else html += '<div class="sf-section">Sedang berjalan</div>';
+    if (!(off && !live.length)) html += live.length ? '<div class="sf-group card">' + live.map(function (x) { var pct = x.t.total ? Math.round(x.done / x.t.total * 100) : 0;
       return '<button class="sf-item press" data-go="vans" style="display:block;text-align:left;width:100%"><div class="row" style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.lbl) + '</b><span class="sf-muted">' + x.done + '/' + x.t.total + '</span></div>' +
         '<div class="sf-progress" style="margin-top:6px"><i style="width:' + pct + '%"></i></div><div class="sf-small" style="margin-top:4px">' + esc(x.v.drivers.join(', ') || 'Tiada pemandu') + (x.t.naik ? ' · Dalam van ' + x.t.naik : '') + (x.t.tak ? ' · Tak datang ' + x.t.tak : '') + '</div></button>'; }).join('') + '</div>'
       : '<div class="sf-empty card">' + (off ? 'Hari ini cuti.' : 'Tiada perjalanan sedang berjalan sekarang.') + '</div>';
