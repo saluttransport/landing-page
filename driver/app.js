@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.6.0';
+  var VERSION = '2.6.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -554,6 +554,15 @@
     var d = state.vans, vans = d.vans || [];
     var html = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Semua van</h1>' +
       '<div class="sf-sub">' + (d.holiday && d.holiday.off ? 'Cuti: ' + esc(d.holiday.reason) + ' · ' : '') + vans.length + ' van · dikemas kini setiap minit</div>';
+    // Day off (owner 16 Dec 2026): say so plainly instead of every trip showing "Belum mula"; the list stays one tap away.
+    var off = d.holiday && d.holiday.off;
+    if (off && !state.showVansAnyway) {
+      html += '<div class="sf-empty card"><span class="sf-done-ic" style="background:var(--amber-soft);color:#b7791f">' + I.today + '</span><b>Tiada perjalanan hari ini (cuti sekolah)</b><div class="sf-muted">' + esc(d.holiday.reason) + '.</div>' +
+        '<button class="sf-textbtn" data-vansanyway style="margin-top:8px">Tunjuk senarai van juga</button></div>';
+      app.innerHTML = html + '</div>';
+      app.querySelector('[data-vansanyway]').onclick = function () { buzz(); state.showVansAnyway = true; render(); };
+      return;
+    }
     if (!vans.length) html += '<div class="sf-empty card">Tiada van dengan pelajar Active dalam STUDENT_CONTROL.</div>';
     vans.forEach(function (v) {
       // Each van folds open on tap (owner 12 Dec 2026): closed shows one summary line only.
@@ -572,7 +581,7 @@
           '<div class="sf-progress"><i style="width:' + pct + '%"></i></div><div class="sf-pills">' +
           (t.finishedAt ? '<span class="sf-pill ok">' + I.check + 'Tamat ' + esc(t.finishedAt) + '</span>' : '') +
           (t.naik ? '<span class="sf-pill ok">Dalam van ' + t.naik + '</span>' : '') + (t.tak ? '<span class="sf-pill no">Tak datang ' + t.tak + '</span>' : '') +
-          (!done && !t.naik && !t.finishedAt ? '<span class="sf-pill">Belum mula</span>' : '') + '</div>' +
+          (!done && !t.naik && !t.finishedAt && !off ? '<span class="sf-pill">Belum mula</span>' : '') + '</div>' +
           (t.finishedAt && t.inVan.length ? '<div class="sf-alert" style="margin-top:8px">' + I.warn + '<span>Ditamatkan dengan ' + t.inVan.length + ' masih bertanda Naik: ' + esc(t.inVan.join(', ')) + '</span></div>' : '') +
           (t.absent.length ? '<div class="sf-small" style="margin-top:6px"><b>Tak datang:</b> ' + esc(t.absent.join(', ')) + '</div>' : '') +
           (t.note ? '<div class="sf-note">' + I.note + '<span>' + esc(t.note) + '</span></div>' : '') + '</div>';
@@ -942,7 +951,7 @@
     if (action === 'login') res = data.pin === '1234' ? { ok: true, token: 'demo', driver: { name: 'Demo Pemandu', van: 'WA 2438 U' } }
       : data.pin === '9999' ? { ok: true, token: 'demo-admin', driver: { name: 'Demo Admin', van: 'ADMIN', admin: true, driver: false } }
       : data.pin === '5555' ? { ok: true, token: 'demo-both', driver: { name: 'Demo Ummi', van: 'WA 2438 U', admin: true, driver: true } } : { ok: false, error: 'BAD_LOGIN' };
-    else if (action === 'overview') res = me.admin ? { ok: true, date: today(), driver: me, holiday: { off: false, reason: '' }, vans: [
+    else if (action === 'overview') res = me.admin ? { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Cuti akhir tahun' } : { off: false, reason: '' }, vans: [
       { van: 'WA 2438 U', drivers: ['Ummi'], trips: db.trips.map(function (t) { var n = { naik: [], sampai: 0, tak: [] }; t.students.forEach(function (s) { if (s.status === 'Naik') n.naik.push(s.name); if (s.status === 'Sampai') n.sampai++; if (s.status === 'Tak datang') n.tak.push(s.name); });
         return { key: t.key, leg: t.leg, time: t.time, total: t.students.length, naik: n.naik.length, sampai: n.sampai, tak: n.tak.length, absent: n.tak, inVan: n.naik, finishedAt: t.finishedAt || '', note: t.note }; }) },
       { van: 'BGL 6186', drivers: ['Roslan'], trips: [{ key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', total: 9, naik: 2, sampai: 5, tak: 1, absent: ['Contoh Tak Datang'], inVan: ['Contoh A', 'Contoh B'], finishedAt: '', note: 'Jalan sesak di Seksyen 3' }] },
