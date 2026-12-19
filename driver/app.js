@@ -6,11 +6,11 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.6.2';
+  var VERSION = '2.7.0';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
-  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), vans: readJson(KEY_VANS), students: null, q: '', openStu: '', openVans: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
+  var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), vans: readJson(KEY_VANS), students: null, q: '', openStu: '', openVans: {}, openTrips: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
 
   // ---------- small helpers ----------
@@ -315,9 +315,11 @@
   function loadStudents() {
     if (loadStudents.busy) return; loadStudents.busy = true;
     api('students', { date: today() }).then(function (r) {
-      loadStudents.busy = false;
+      loadStudents.busy = false; loadStudents.failed = !r.ok;
+      if (r.ok) state.students = r;
+      // Semua van with a trip open: its names come from this list
+      if (state.tab === 'vans' && !state.trip && app.querySelector('[data-names]')) { var y = app.scrollTop; render(); app.scrollTop = y; return; }
       if (!r.ok) return;
-      state.students = r;
       if (state.tab !== 'students' || state.trip) return;
       var a = document.activeElement;
       if (app.querySelector('[data-list]') && a && a.matches && a.matches('[data-q]')) drawStudents(); else render();
@@ -506,13 +508,15 @@
     if (off && !live.length) html += '<div class="sf-empty card" style="margin-top:14px"><span class="sf-done-ic" style="background:var(--amber-soft);color:#b7791f">' + I.today + '</span><b>Tiada perjalanan hari ini (cuti sekolah)</b><div class="sf-muted">' + esc(d.holiday.reason) + '.</div></div>';
     else html += '<div class="sf-section">Sedang berjalan</div>';
     if (!(off && !live.length)) html += live.length ? '<div class="sf-group card">' + live.map(function (x) { var pct = x.t.total ? Math.round(x.done / x.t.total * 100) : 0;
-      return '<button class="sf-item press" data-go="vans" style="display:block;text-align:left;width:100%"><div class="row" style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.lbl) + '</b><span class="sf-muted">' + x.done + '/' + x.t.total + '</span></div>' +
+      return '<button class="sf-item press" data-go="vans" data-gotrip="' + esc(x.v.van + '|' + x.t.key) + '" style="display:block;text-align:left;width:100%"><div class="row" style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.lbl) + '</b><span class="sf-muted">' + x.done + '/' + x.t.total + '</span></div>' +
         '<div class="sf-progress" style="margin-top:6px"><i style="width:' + pct + '%"></i></div><div class="sf-small" style="margin-top:4px">' + esc(x.v.drivers.join(', ') || 'Tiada pemandu') + (x.t.naik ? ' · Dalam van ' + x.t.naik : '') + (x.t.tak ? ' · Tak datang ' + x.t.tak : '') + '</div></button>'; }).join('') + '</div>'
       : '<div class="sf-empty card">' + (off ? 'Hari ini cuti.' : 'Tiada perjalanan sedang berjalan sekarang.') + '</div>';
     if (notes.length) html += '<div class="sf-section">Nota pemandu</div><div class="sf-group card">' + notes.map(function (n) { return '<div class="sf-item"><div class="k"><div class="sf-name">' + esc(n.lbl) + '</div><div class="sf-small" style="white-space:normal">' + esc(n.note) + '</div></div></div>'; }).join('') + '</div>';
     html += '<div class="sf-group card" style="margin-top:14px"><button class="sf-item press" data-go="vans"><span class="ico" style="background:var(--navy)">' + I.van + '</span><span class="k">Lihat semua van</span><span class="chev">' + I.chev + '</span></button></div>';
     app.innerHTML = html + '</div>';
-    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = 'vans'; render('in'); (app.scrollTop = 0); }; });
+    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { buzz(); state.tab = 'vans';
+      var k = b.getAttribute('data-gotrip'); if (k) { state.openVans[k.split('|')[0]] = true; state.openTrips[k] = true; }
+      render('in'); (app.scrollTop = 0); }; });
   }
 
   // Admin "Pelajar" (owner 12 Dec 2026): find a child, see van, time and today's status, call the guardian.
@@ -551,6 +555,19 @@
     box.querySelectorAll('[data-stu]').forEach(function (r) { r.onclick = function () { buzz(); var id = r.getAttribute('data-stu'); state.openStu = state.openStu === id ? '' : id; drawStudents(); }; });
   }
 
+  // The names inside one trip (owner 19 Dec 2026): tap a trip in Semua van. Shown before the driver marks anyone and on
+  // days off too. Read only: there is no mark button here. Comes from the Pelajar list, matched by van + trip.
+  function tripNames(van, t, date) {
+    var d = state.students;
+    if (!d || d.date !== date) return '<div class="sf-names" data-names><div class="sf-muted">' + (loadStudents.failed ? 'Nama tidak dapat dimuat. Semak internet, kemudian cuba lagi.' : 'Memuat nama pelajar…') + '</div></div>';
+    var rows = [];
+    d.students.forEach(function (x) { x.legs.forEach(function (l) { if (l.van === van && l.key === t.key) rows.push({ x: x, l: l }); }); });
+    return '<div class="sf-names" data-names>' + (rows.length ? rows.map(function (r) { var st = legText(r.l);
+      return '<div class="nm"><div class="k"><div class="sf-name">' + esc(r.x.name) + '</div><div class="sf-small">' + esc([r.x.kelas, r.x.school].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="sf-small">' + esc(r.l.from) + ' → ' + esc(r.l.to) + (r.x.area ? ' · ' + esc(r.x.area) : '') + '</div></div><span class="sf-pill ' + st.cls + '">' + esc(st.st) + '</span></div>'; }).join('')
+      : '<div class="sf-muted">Tiada nama dijumpai untuk perjalanan ini.</div>') + '</div>';
+  }
+
   // Admin: every van at once (owner 11 Dec 2026, idea 4). Read only.
   function renderVans(cls) {
     brandBar(); tabs(true);
@@ -580,19 +597,25 @@
       if (!open) { html += '</div>'; return; }
       v.trips.forEach(function (t) {
         var done = t.sampai + t.tak, pct = t.total ? Math.round(done / t.total * 100) : 0;
-        html += '<div class="sf-vtrip"><div class="row"><b>' + esc((t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time)) + '</b><span class="sf-muted">' + done + '/' + t.total + '</span></div>' +
+        var tk = v.van + '|' + t.key, named = !!state.openTrips[tk];
+        html += '<div class="sf-vtrip"><button type="button" class="row press" data-names-of="' + esc(tk) + '" aria-expanded="' + named + '"><b>' + esc((t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time)) + '</b><span class="sf-muted">' + done + '/' + t.total + '<span class="chev">' + (named ? I.up : I.down) + '</span></span></button>' +
           '<div class="sf-progress"><i style="width:' + pct + '%"></i></div><div class="sf-pills">' +
           (t.finishedAt ? '<span class="sf-pill ok">' + I.check + 'Tamat ' + esc(t.finishedAt) + '</span>' : '') +
           (t.naik ? '<span class="sf-pill ok">Dalam van ' + t.naik + '</span>' : '') + (t.tak ? '<span class="sf-pill no">Tak datang ' + t.tak + '</span>' : '') +
           (!done && !t.naik && !t.finishedAt && !off ? '<span class="sf-pill">Belum mula</span>' : '') + '</div>' +
           (t.finishedAt && t.inVan.length ? '<div class="sf-alert" style="margin-top:8px">' + I.warn + '<span>Ditamatkan dengan ' + t.inVan.length + ' masih bertanda Naik: ' + esc(t.inVan.join(', ')) + '</span></div>' : '') +
           (t.absent.length ? '<div class="sf-small" style="margin-top:6px"><b>Tak datang:</b> ' + esc(t.absent.join(', ')) + '</div>' : '') +
-          (t.note ? '<div class="sf-note">' + I.note + '<span>' + esc(t.note) + '</span></div>' : '') + '</div>';
+          (t.note ? '<div class="sf-note">' + I.note + '<span>' + esc(t.note) + '</span></div>' : '') + (named ? tripNames(v.van, t, d.date) : '') + '</div>';
       });
       html += '</div>';
     });
     app.innerHTML = html + '</div>';
     app.querySelectorAll('[data-van]').forEach(function (b) { b.onclick = function () { buzz(); var k = b.getAttribute('data-van'); state.openVans[k] = !state.openVans[k]; var y = app.scrollTop; render(); (app.scrollTop = y); }; });
+    app.querySelectorAll('[data-names-of]').forEach(function (b) { b.onclick = function () {
+      buzz(); var k = b.getAttribute('data-names-of'); state.openTrips[k] = !state.openTrips[k];
+      if (state.openTrips[k] && (!state.students || state.students.date !== d.date)) { loadStudents.failed = false; loadStudents(); }
+      var y = app.scrollTop; render(); app.scrollTop = y;
+    }; });
   }
 
   function renderSummary(cls) {
@@ -934,7 +957,7 @@
     clearTimeout(pushTimer); pushTimer = null; clearTimeout(flush.t);
     PUSH = { naik: false, sampai: false, absent: false, finish: false }; pushSent = JSON.stringify(PUSH);
     [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_LOCK, KEY_PUSH].forEach(function (k) { localStorage.removeItem(k); });
-    state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', openVans: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
+    state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', openVans: {}, openTrips: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
     renderLogin(expired ? ERR.AUTH : '');
   }
 
@@ -960,7 +983,7 @@
       { van: 'BGL 6186', drivers: ['Roslan'], trips: [{ key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', total: 9, naik: 2, sampai: 5, tak: 1, absent: ['Contoh Tak Datang'], inVan: ['Contoh A', 'Contoh B'], finishedAt: '', note: 'Jalan sesak di Seksyen 3' }] },
       { van: 'WKB 2924', drivers: [], trips: [{ key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', total: 7, naik: 0, sampai: 0, tak: 0, absent: [], inVan: [], finishedAt: '', note: '' }] }] } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'students') res = me.admin ? { ok: true, date: today(), students: db.trips[0].students.map(function (s) { var b = db.trips[1].students.filter(function (x) { return x.id === s.id; })[0];
-      return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, area: s.area, legs: [{ leg: 'Pergi', van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
+      return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, area: s.area, legs: [{ leg: 'Pergi', key: db.trips[0].key, van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', key: db.trips[1].key, van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'today') res = { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
     else if (action === 'pushsub') res = me.admin ? { ok: true } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'pin') res = data.oldPin === '1234' || data.oldPin === '9999' || data.oldPin === '5555' ? (/^(\d)\1{3}$/.test(data.newPin) || data.newPin === '1234' ? { ok: false, error: 'WEAK_PIN' } : { ok: true }) : { ok: false, error: 'WRONG_PIN' };

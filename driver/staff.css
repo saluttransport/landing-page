@@ -237,6 +237,16 @@ textarea.sf-input { min-height: 140px; resize: vertical; font-size: 16px; backgr
 .sf-vtrip + .sf-vtrip { border-top: 1px solid var(--line); }
 .sf-vtrip .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .sf-vtrip .row b { font-family: Poppins, "Open Sans", Arial, sans-serif; font-weight: 600; font-size: 15.5px; }
+.sf-vtrip button.row { width: 100%; padding: 6px 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; align-items: center; min-height: 44px; }
+.sf-vtrip button.row .sf-muted { display: inline-flex; align-items: center; gap: 6px; }
+.sf-vtrip button.row .chev svg { width: 18px; height: 18px; display: block; }
+.sf-names { margin-top: 10px; border-top: 1px solid var(--line); }
+.sf-names > .sf-muted { padding: 10px 0; }
+.sf-names .nm { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 9px 0; }
+.sf-names .nm + .nm { border-top: 1px solid var(--line); }
+.sf-names .nm .k { min-width: 0; flex: 1; }
+.sf-names .nm .sf-name, .sf-names .nm .sf-small { white-space: normal; overflow-wrap: anywhere; }
+.sf-names .nm .sf-pill { flex: none; }
 .sf-vtrip .sf-progress { margin: 0 0 8px; }
 .sf-vtrip .sf-pills { margin-top: 0; }
 
