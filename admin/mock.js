@@ -22,7 +22,7 @@
     ['Zaki Bin Contoh', [['Umar', 'SK Jalan 4', 'BGL', 80], ['Uwais', 'SK Jalan 4', 'BGL', 70]], 'pp', 3], ['Latifah Binti Contoh', [['Batrisya', 'SMK Jalan 4', 'BGL', 120]], 'pp', 1],
     ['Shahrul Bin Contoh', [['Haziq', 'SK Jalan 3', 'WAU', 80]], 'pu'], ['Aminah Binti Contoh', [['Safiya', 'SK Jalan 3', 'MCN', 80]], 'pp', 1]
   ].map(function (x, i) { return { id: i, name: x[0], kids: x[1], st: x[2], day: x[3], fee: x[1].reduce(function (a, k) { return a + k[3]; }, 0), phone: '01X-XXX ' + (1000 + i * 637) }; });
-  var s = { tab: 'home', m: 1, f: 'all', q: '', fam: null, on: { paid: true, err: true, reg: true, late: false } };
+  var s = { tab: 'home', m: 1, f: 'all', q: '', fam: null, lock: 1, on: { paid: true, err: true, reg: true, late: false } };
 
   function esc(v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function rm(n) { return 'RM' + n.toLocaleString('en-MY'); }
@@ -88,13 +88,14 @@
   }
   function me() {
     return '<h1 class="sf-large">Profil</h1><div class="sf-sub">Awe · Admin</div><div class="sf-section">Notifikasi</div><div class="sf-group card">' + [['paid', 'Bayaran masuk'], ['err', 'Invois gagal atau ralat sistem'], ['reg', 'Pendaftaran baru'], ['late', 'Ringkasan belum bayar, setiap pagi Isnin']].map(function (x) { return '<button class="sf-item" role="switch" aria-checked="' + s.on[x[0]] + '" data-sw="' + x[0] + '"><span class="k">' + x[1] + '</span><span class="sf-switch' + (s.on[x[0]] ? ' on' : '') + '"><i></i></span></button>'; }).join('') + '</div>' +
-      '<div class="sf-section">Keselamatan</div><div class="sf-group card"><div class="sf-item" style="cursor:default"><span class="k">Kunci Face ID</span><span class="v">Hidup</span></div><div class="sf-item" style="cursor:default"><span class="k">Kunci semula selepas</span><span class="v">5 minit</span></div></div>';
+      '<div class="sf-section">Keselamatan</div><div class="sf-group card"><div class="sf-item" style="cursor:default"><span class="k">Kunci Face ID</span><span class="v">Hidup</span></div><div class="sf-setrow"><div class="k">Kunci semula selepas keluar app</div><div class="sf-seg" style="--n:3"><span class="sf-glass" style="transform:translateX(' + s.lock * 100 + '%)"></span>' + ['Serta-merta', '1 minit', '5 minit'].map(function (t, i) { return '<button data-lock="' + i + '"' + (s.lock === i ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + t + '</button>'; }).join('') + '</div></div></div>';
   }
   function bind(root) {
     root.querySelectorAll('[data-fam]').forEach(function (b) { b.onclick = function () { s.fam = +b.dataset.fam; draw(); }; });
     root.querySelectorAll('[data-filter]').forEach(function (b) { b.onclick = function () { s.f = b.dataset.filter; s.q = ''; s.tab = 'bills'; draw(); }; });
     root.querySelectorAll('[data-toast-msg]').forEach(function (b) { b.onclick = function () { toast(b.dataset.toastMsg); }; });
     root.querySelectorAll('[data-sw]').forEach(function (b) { b.onclick = function () { var k = b.dataset.sw; s.on[k] = !s.on[k]; b.setAttribute('aria-checked', s.on[k]); b.querySelector('.sf-switch').classList.toggle('on', s.on[k]); }; });
+    root.querySelectorAll('[data-lock]').forEach(function (b) { b.onclick = function () { s.lock = +b.dataset.lock; draw(); }; });
     var m = root.querySelector('[data-month]'); if (m) m.onchange = function () { s.m = +m.value; draw(); };
     var q = root.querySelector('[data-q]'); if (q) q.oninput = function () { s.q = q.value; var l = root.querySelector('[data-list]'); l.innerHTML = listHtml(); bind(l); };
   }
