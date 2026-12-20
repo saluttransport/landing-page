@@ -915,11 +915,14 @@
       '<a class="nav press" href="https://www.google.com/maps/dir/?api=1&destination=' + e + '" target="_blank" rel="noopener">' + I.pin + 'Google Maps</a></div>';
   }
 
+  // One line per parent: Bapa / Ibu, call, WhatsApp (owner 20 Dec 2026; before, the full name in one crowded row).
   function contact(s) {
     if (!s.phones || !s.phones.length) return '';
-    var p = s.phones[0];
-    return '<div class="sf-contact"><a class="tel press" href="tel:+' + esc(p) + '">' + I.phone + esc(s.parent || 'Penjaga') + '</a><a class="wa press" href="https://wa.me/' + esc(p) + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a>' +
-      (s.phones[1] ? '<a class="tel press" href="tel:+' + esc(s.phones[1]) + '">' + I.phone + 'No. 2</a>' : '') + '</div>';
+    return '<div class="sf-people">' + s.phones.map(function (p, i) {
+      var who = (s.phoneLabels || [])[i] || (i ? 'Penjaga 2' : 'Penjaga');
+      return '<div class="sf-person"><b>' + esc(who) + '</b><a class="tel press" href="tel:+' + esc(p) + '" aria-label="Telefon ' + esc(who) + '">' + I.phone + 'Telefon</a>' +
+        '<a class="wa press" href="https://wa.me/' + esc(p) + '" target="_blank" rel="noopener" aria-label="WhatsApp ' + esc(who) + '">' + I.chat + 'WhatsApp</a></div>';
+    }).join('') + '</div>';
   }
 
   function renderSort(movedIndex) {
@@ -982,7 +985,7 @@
     var db = demoApi.db = demoApi.db || { trips: [
       { key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', ordered: false, note: '', students: [
         { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 1, Jalan 3/51, Seksyen 3', area: 'Seksyen 3, Jln 3/51', parent: 'Puan Contoh', phones: ['60100000001'], notes: 'Tunggu depan pagar', status: '', baru: false, notis: { reason: 'Sakit', note: 'demam sejak semalam', at: '5:52 am' } },
-        { id: 'D2', name: 'Siti Nur Aisyah', kelas: 'Tingkatan 2', school: 'SMK Jalan 3', from: 'Transit Flat PKNS (Seksyen 3)', to: 'SMK Jalan 3', address: '', parent: 'Encik Contoh', phones: ['60100000002', '60100000003'], notes: 'Alahan kacang', status: '', baru: false },
+        { id: 'D2', name: 'Siti Nur Aisyah', kelas: 'Tingkatan 2', school: 'SMK Jalan 3', from: 'Transit Flat PKNS (Seksyen 3)', to: 'SMK Jalan 3', address: '', parent: 'Encik Contoh', phones: ['60100000002', '60100000003'], phoneLabels: ['Bapa', 'Ibu'], notes: 'Alahan kacang', status: '', baru: false },
         { id: 'D3', name: 'Danish Iskandar', kelas: 'Darjah 1', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 9, Jalan 3/6K, Seksyen 3', area: 'Seksyen 3, Jln 3/6K', parent: 'Puan Demo', phones: ['60100000004'], notes: '', status: '', baru: true }
       ].concat(['Hana Sofea', 'Irfan Haikal', 'Nur Iman', 'Adam Rayyan', 'Aisyah Humaira', 'Luqman Hakim', 'Zara Alya', 'Harith Danish', 'Qistina Sofia', 'Rayyan Iskandar'].map(function (n, k) {
         return { id: 'E' + k, name: n, kelas: 'Darjah ' + (k % 6 + 1), school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No ' + (k + 10) + ', Jalan 3/' + (40 + k) + ', Seksyen 3', area: 'Seksyen 3, Jln 3/' + (40 + k), parent: 'Penjaga ' + (k + 1), phones: ['6010000010' + k], notes: k === 3 ? 'Asma, bawa inhaler' : '', status: '', baru: false }; })) },
@@ -999,7 +1002,7 @@
       { van: 'BGL 6186', drivers: ['Roslan'], trips: [{ key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', total: 9, naik: 2, sampai: 5, tak: 1, absent: ['Contoh Tak Datang'], inVan: ['Contoh A', 'Contoh B'], finishedAt: '', note: 'Jalan sesak di Seksyen 3' }] },
       { van: 'WKB 2924', drivers: [], trips: [{ key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', total: 7, naik: 0, sampai: 0, tak: 0, absent: [], inVan: [], finishedAt: '', note: '' }] }] } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'students') res = me.admin ? { ok: true, date: today(), students: db.trips[0].students.map(function (s) { var b = db.trips[1].students.filter(function (x) { return x.id === s.id; })[0];
-      return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, area: s.area, legs: [{ leg: 'Pergi', key: db.trips[0].key, van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, notis: s.notis || null, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', key: db.trips[1].key, van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
+      return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, phoneLabels: s.phoneLabels, area: s.area, legs: [{ leg: 'Pergi', key: db.trips[0].key, van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, notis: s.notis || null, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', key: db.trips[1].key, van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'today') res = { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
     else if (action === 'pushsub') res = { ok: true };
     else if (action === 'pin') res = data.oldPin === '1234' || data.oldPin === '9999' || data.oldPin === '5555' ? (/^(\d)\1{3}$/.test(data.newPin) || data.newPin === '1234' ? { ok: false, error: 'WEAK_PIN' } : { ok: true }) : { ok: false, error: 'WRONG_PIN' };
