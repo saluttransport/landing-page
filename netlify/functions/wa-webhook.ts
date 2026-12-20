@@ -1,4 +1,5 @@
 import type { Config, Context } from "@netlify/functions";
+import { sendPush, type PushSub } from "../lib/webpush";
 
 // WhatsApp Cloud API webhook (Meta app → Webhooks → WhatsApp Business Account, field "messages").
 // GET: Meta's one-time check of the callback URL (hub.verify_token must equal WA_VERIFY_TOKEN).
@@ -11,7 +12,7 @@ import type { Config, Context } from "@netlify/functions";
 
 // "from" is the phone number. A sender with a WhatsApp username may come without one: then "user" carries the
 // business-scoped user id (BSUID, e.g. "MY.1234…") and "username" the public username, if any (owner, 2026-11-07).
-export type InboundMessage = { from: string; id: string; kind: "message" | "flow_reply" | "website_form" | "absence"; response?: string;
+export type InboundMessage = { from: string; id: string; kind: "message" | "flow_reply" | "website_form" | "absence" | "button"; response?: string;
   user?: string; username?: string };
 
 const PHONE = /^\d{8,15}$/;
@@ -55,7 +56,7 @@ export function inboundMessages(body: unknown): InboundMessage[] {
       const contacts: Contact[] = Array.isArray(c.value?.contacts) ? (c.value?.contacts as Contact[]) : [];
       for (const raw of c.value?.messages || []) {
         const m = raw as { from?: string; from_user_id?: string; user_id?: string; id?: string; type?: string; text?: { body?: string };
-          interactive?: { type?: string; nfm_reply?: { response_json?: string } } };
+          interactive?: { type?: string; nfm_reply?: { response_json?: string }; button_reply?: { id?: string } } };
         const phone = typeof m.from === "string" && PHONE.test(m.from) ? m.from : "";
         // The BSUID may sit on the message (from_user_id / user_id, or in "from" itself) or on its contact entry.
         let user = [m.from_user_id, m.user_id, m.from].find((v) => typeof v === "string" && BSUID.test(v)) || "";
@@ -73,8 +74,11 @@ export function inboundMessages(body: unknown): InboundMessage[] {
         if (!phone && typeof contact?.username === "string") who.username = contact.username.slice(0, 60);
         const id = String(m.id || "");
         const reply = m.type === "interactive" && m.interactive?.type === "nfm_reply" ? m.interactive.nfm_reply?.response_json : undefined;
+        // "Batalkan notis" under a "Tak naik van" summary (owner, 2026-12-20): only the button id is passed on.
+        const button = m.type === "interactive" && m.interactive?.type === "button_reply" ? String(m.interactive.button_reply?.id || "") : "";
         const text = m.type === "text" ? String(m.text?.body || "") : "";
         if (reply !== undefined) out.push({ ...who, id, kind: "flow_reply", response: String(reply).slice(0, 4000) });
+        else if (/^taknaik_batal\|/.test(button)) out.push({ ...who, id, kind: "button", response: button.slice(0, 100) });
         else if (isWebsiteSlotForm(text)) out.push({ ...who, id, kind: "website_form", response: text.slice(0, 4000) });
         else if (isAbsenceKeyword(text)) out.push({ ...who, id, kind: "absence" });
         else out.push({ ...who, id, kind: "message" });
@@ -160,14 +164,37 @@ async function postChatLog(url: string, sharedSecret: string, entries: ChatEntry
   }
 }
 
+// A "Tak naik van" notice was recorded or cancelled (owner, 2026-12-20): the Staff API says which phones with Salut Driver
+// to tell (the driver of that van and the admins), the push goes out from here. If anything fails the label is still in
+// the app the next time it loads its list. Env: SALUT_STAFF_APPS_SCRIPT_URL, SALUT_STAFF_SHARED_SECRET, SALUT_VAPID_PRIVATE_KEY.
+type NoticePush = { title: string; body: string; tag: string; subs: PushSub[] };
+export async function notifyDrivers(ids: string[]) {
+  const url = Netlify.env.get("SALUT_STAFF_APPS_SCRIPT_URL"), sharedSecret = Netlify.env.get("SALUT_STAFF_SHARED_SECRET");
+  const vapidKey = Netlify.env.get("SALUT_VAPID_PRIVATE_KEY");
+  if (!url || !sharedSecret || !vapidKey) return;
+  const call = (action: string, data: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ type: "staff_api", sharedSecret, action, data, token: "" }), redirect: "follow", signal: AbortSignal.timeout(15_000) });
+  try {
+    const out = await (await call("noticepush", { ids })).json() as { ok?: boolean; pushes?: NoticePush[] };
+    const pushes = out?.ok && Array.isArray(out.pushes) ? out.pushes : [];
+    const gone = (await Promise.all(pushes.map((p) => sendPush(p.subs, { title: p.title, body: p.body, tag: p.tag, url: "/driver/" }, vapidKey).catch(() => [])))).flat();
+    if (gone.length) await call("pushgone", { endpoints: gone });
+  } catch {
+    console.log("wa-webhook: driver notice push failed");
+  }
+}
+
 async function handOver(url: string, sharedSecret: string, messages: InboundMessage[]) {
   try {
-    await fetch(url, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ type: "whatsapp_inbound", sharedSecret, messages }),
       redirect: "follow",
     });
+    const out = await res.json().catch(() => null) as { notices?: unknown } | null;
+    const ids = Array.isArray(out?.notices) ? out.notices.map(String).slice(0, 10) : [];
+    if (ids.length) await notifyDrivers(ids);
   } catch {
     // Apps Script unreachable: the parent can still write again; nothing is retried here.
   }
