@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.7.0';
+  var VERSION = '2.8.0';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -116,7 +116,7 @@
   // ---------- Admin notifications (owner 13 Dec 2026): Tak datang and trip end, sent by the server as Web Push ----------
   var VAPID = 'BI7zwtaFTA1ZWUv5y2D7JQMbrj21uKDSNnj_qijaSKAdpkKMDvwPNr7t_-pxSjioRQEd9QKRCk63f9kaQUcYZ5Q';
   var KEY_PUSH = 'salutStaff.push';
-  var PUSH = Object.assign({ naik: false, sampai: false, absent: false, finish: false }, readJson(KEY_PUSH) || {});
+  var PUSH = Object.assign({ naik: false, sampai: false, absent: false, finish: false, notis: false }, readJson(KEY_PUSH) || {});
   function canPush() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   function pushNote() {
     if (canPush()) return '';
@@ -127,7 +127,7 @@
   // phone has to ask for permission and register for notifications.
   var pushTimer = null, pushSent = JSON.stringify(PUSH);
   document.addEventListener('visibilitychange', function () { if (document.hidden && pushTimer) { clearTimeout(pushTimer); pushTimer = null; pushSync(); } });
-  function pushAny(p) { return p.naik || p.sampai || p.absent || p.finish; }
+  function pushAny(p) { return p.naik || p.sampai || p.absent || p.finish || p.notis; }
   function pushReady() {
     return navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (sub) {
@@ -146,7 +146,7 @@
     navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
       if (!pushAny(p)) return api('pushsub', { off: true, sub: sub ? sub.toJSON() : {} }).then(function (r) { if (sub && r && r.ok) sub.unsubscribe(); return r; });
       if (!sub) return { ok: false };
-      return api('pushsub', { sub: sub.toJSON(), naik: p.naik, sampai: p.sampai, absent: p.absent, finish: p.finish });
+      return api('pushsub', { sub: sub.toJSON(), naik: p.naik, sampai: p.sampai, absent: p.absent, finish: p.finish, notis: p.notis });
     }).then(function (res) {
       if (res && res.ok) pushSent = want; else toast('Notifikasi belum dikemas kini. Cuba lagi bila ada internet.');
     });
@@ -217,7 +217,7 @@
   function enqueue(item) {
     // A list from another day never writes marks (owner 16 Dec 2026): reload today's list instead.
     if (item.data && item.data.date && item.data.date !== today()) { toast('Senarai ini bukan untuk hari ini. Memuat senarai hari ini…'); load(); return; }
-    item.who = owner(); var q = queue(); q.push(item); saveJson(KEY_QUEUE, q); showSync(); flush();
+    enqueue.at = Date.now(); item.who = owner(); var q = queue(); q.push(item); saveJson(KEY_QUEUE, q); showSync(); flush();
   }
   // "✓ Semua dihantar" / "2 belum dihantar": tells the driver whether the marks have reached the office.
   function syncHtml() { var n = queue().length; return n ? '<span class="sf-sync wait">' + I.refresh + n + ' belum dihantar</span>' : '<span class="sf-sync ok">' + I.check + 'Semua dihantar</span>'; }
@@ -282,6 +282,14 @@
     var y = app.scrollTop; load().then(function () { (app.scrollTop = y); });
   }, 60000);
   window.addEventListener('online', autoRefresh);
+  // Drivers: every 2 minutes while the app is open, so a parent's tak naik notice shows up (owner 20 Dec 2026). With a
+  // notification it is at once. Not while marks are waiting to be sent: the loaded list would not have them yet.
+  function noticeRefresh() {
+    if (!state.token || !isDriver() || document.visibilityState !== 'visible' || state.sorting || state.page || queue().length || document.querySelector('[data-sheet]')) return;
+    var y = app.scrollTop; load().then(function () { app.scrollTop = y; });
+  }
+  setInterval(noticeRefresh, 120000);
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'notis') { if (isDriver()) noticeRefresh(); else load(); } });
   // The app left open past midnight: load the new day's list within a minute (owner 16 Dec 2026).
   setInterval(function () {
     if (!state.token || document.visibilityState !== 'visible' || state.sorting || state.page === 'note') return;
@@ -291,8 +299,10 @@
   // ---------- data ----------
   function load() {
     load.at = Date.now();
-    var jobs = [], failed = '';
+    var jobs = [], failed = '', started = Date.now();
     function got(res, key, field) {
+      // A mark made while this list was on its way is newer than the list: keep the one on screen (owner 20 Dec 2026).
+      if (field === 'data' && res.ok && (enqueue.at || 0) >= started && state.data && !stale(state.data)) return;
       if (res.ok) { state[field] = res; state.driver = res.driver; saveJson(key, res); saveJson(KEY_DRIVER, res.driver); if (field === 'data') applyQueue(); }
       else if (res.error === 'AUTH') failed = 'AUTH';
       else failed = failed || res.error || 'NETWORK';
@@ -331,6 +341,9 @@
   function findTrip(key) { return state.data && state.data.trips && state.data.trips.filter(function (t) { return t.key === key; })[0]; }
   function findStudent(tripKey, id) { var t = findTrip(tripKey); return t && t.students.filter(function (s) { return s.id === id; })[0]; }
   function counts(t) { var c = { naik: 0, sampai: 0, tak: 0, all: t.students.length }; t.students.forEach(function (s) { if (s.status === 'Naik') c.naik++; if (s.status === 'Sampai') c.sampai++; if (s.status === 'Tak datang') c.tak++; }); c.done = c.sampai + c.tak; return c; }
+  // Parents' notices for pupils not marked yet (owner 20 Dec 2026)
+  function notisCount(t) { return t.students.filter(function (s) { return s.notis && !s.status; }).length; }
+  function notisText(n) { return [n.reason, n.note].filter(Boolean).join(' · ') + (n.at ? (n.reason || n.note ? ' · ' : '') + 'diterima ' + n.at.replace(/\d+:\d\d (am|pm)$/, niceTime) : ''); }
   function tripTitle(t) { return (t.leg === 'Pergi' ? 'Pergi · ' : 'Balik · ') + niceTime(t.time); }
 
   // ---------- frame: top bar + tab bar ----------
@@ -469,7 +482,7 @@
       html += '<button class="sf-trip card press' + (t === next ? ' is-next' : '') + '" data-trip="' + esc(t.key) + '"><span class="sf-icon ' + (t.leg === 'Pergi' ? 'pergi' : 'balik') + '">' + (t.leg === 'Pergi' ? I.sun : I.home) + '</span>' +
         '<span class="sf-t"><span class="sf-time">' + esc(niceTime(t.time)) + '</span><span class="sf-meta">' + (t.leg === 'Pergi' ? 'Pergi ke sekolah' : 'Balik dari sekolah') + ' · ' + c.all + ' pelajar</span>' +
         '<span class="sf-pills">' + (t === next ? '<span class="sf-pill next">Seterusnya</span>' : '') + (t.finishedAt ? '<span class="sf-pill ok">' + I.check + 'Tamat ' + esc(t.finishedAt) + '</span>' : done ? '<span class="sf-pill ok">' + I.check + 'Selesai</span>' : '') + (c.naik ? '<span class="sf-pill ok">Dalam van ' + c.naik + '</span>' : '') +
-        (c.tak ? '<span class="sf-pill no">Tak datang ' + c.tak + '</span>' : '') + (t.note ? '<span class="sf-pill">' + I.note + 'Nota</span>' : '') + '</span></span>' + ring(c) + '</button>';
+        (c.tak ? '<span class="sf-pill no">Tak datang ' + c.tak + '</span>' : '') + (notisCount(t) ? '<span class="sf-pill new">Parent maklum ' + notisCount(t) + '</span>' : '') + (t.note ? '<span class="sf-pill">' + I.note + 'Nota</span>' : '') + '</span></span>' + ring(c) + '</button>';
     });
     app.innerHTML = html + '</div>';
     app.querySelectorAll('[data-trip]').forEach(function (b) { b.onclick = function () { buzz(); state.trip = b.getAttribute('data-trip'); state.open = ''; state.showDone = false; render('push'); (app.scrollTop = 0); }; });
@@ -564,7 +577,7 @@
     d.students.forEach(function (x) { x.legs.forEach(function (l) { if (l.van === van && l.key === t.key) rows.push({ x: x, l: l }); }); });
     return '<div class="sf-names" data-names>' + (rows.length ? rows.map(function (r) { var st = legText(r.l);
       return '<div class="nm"><div class="k"><div class="sf-name">' + esc(r.x.name) + '</div><div class="sf-small">' + esc([r.x.kelas, r.x.school].filter(Boolean).join(' · ')) + '</div>' +
-        '<div class="sf-small">' + esc(r.l.from) + ' → ' + esc(r.l.to) + (r.x.area ? ' · ' + esc(r.x.area) : '') + '</div></div><span class="sf-pill ' + st.cls + '">' + esc(st.st) + '</span></div>'; }).join('')
+        '<div class="sf-small">' + esc(r.l.from) + ' → ' + esc(r.l.to) + (r.x.area ? ' · ' + esc(r.x.area) : '') + '</div>' + (r.l.notis && !r.l.status ? '<div class="sf-notis">' + I.note + 'Parent maklum: tak naik' + (r.l.notis.reason ? ' · ' + esc(r.l.notis.reason) : '') + '</div>' : '') + '</div><span class="sf-pill ' + st.cls + '">' + esc(st.st) + '</span></div>'; }).join('')
       : '<div class="sf-muted">Tiada nama dijumpai untuk perjalanan ini.</div>') + '</div>';
   }
 
@@ -604,6 +617,7 @@
           (t.naik ? '<span class="sf-pill ok">Dalam van ' + t.naik + '</span>' : '') + (t.tak ? '<span class="sf-pill no">Tak datang ' + t.tak + '</span>' : '') +
           (!done && !t.naik && !t.finishedAt && !off ? '<span class="sf-pill">Belum mula</span>' : '') + '</div>' +
           (t.finishedAt && t.inVan.length ? '<div class="sf-alert" style="margin-top:8px">' + I.warn + '<span>Ditamatkan dengan ' + t.inVan.length + ' masih bertanda Naik: ' + esc(t.inVan.join(', ')) + '</span></div>' : '') +
+          ((t.maklum || []).length ? '<div class="sf-small" style="margin-top:6px"><b>Parent maklum tak naik:</b> ' + esc(t.maklum.join(', ')) + '</div>' : '') +
           (t.absent.length ? '<div class="sf-small" style="margin-top:6px"><b>Tak datang:</b> ' + esc(t.absent.join(', ')) + '</div>' : '') +
           (t.note ? '<div class="sf-note">' + I.note + '<span>' + esc(t.note) + '</span></div>' : '') + (named ? tripNames(v.van, t, d.date) : '') + '</div>';
       });
@@ -711,11 +725,12 @@
       '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>' +
       (isAdmin() ? '<div class="sf-section">Notifikasi admin</div><div class="sf-group card sf-settings">' +
         (pushNote() ? '<div class="sf-setrow"><div class="sf-muted" style="margin:0">' + esc(pushNote()) + '</div></div>' :
-        [['naik', '🚌 Pelajar naik van'], ['sampai', '✅ Pelajar sampai'], ['absent', '⚠️ Pelajar tak datang'], ['finish', '🏁 Perjalanan tamat']].map(function (x) {
+        [['notis', '📋 Parent maklum tak naik'], ['naik', '🚌 Pelajar naik van'], ['sampai', '✅ Pelajar sampai'], ['absent', '⚠️ Pelajar tak datang'], ['finish', '🏁 Perjalanan tamat']].map(function (x) {
           return '<button class="sf-item press" data-push="' + x[0] + '"><span class="k">' + x[1] + '</span><span class="sf-switch' + (PUSH[x[0]] ? ' on' : '') + '"><i></i></span></button>';
         }).join('') +
-        (isDriver() ? '<div class="sf-setrow"><div class="sf-muted" style="margin:0">Notifikasi untuk van anda sendiri tidak dihantar ke telefon ini.</div></div>' : '')) +
-        '</div>' : '');
+        (isDriver() ? '<div class="sf-setrow"><div class="sf-muted" style="margin:0">Notifikasi untuk van anda sendiri tidak dihantar ke telefon ini, kecuali notis parent.</div></div>' : '')) +
+        '</div>' : '<div class="sf-section">Notifikasi</div><div class="sf-group card sf-settings">' + (pushNote() ? '<div class="sf-setrow"><div class="sf-muted" style="margin:0">' + esc(pushNote()) + '</div></div>' :
+        '<button class="sf-item press" data-push="notis"><span class="k">📋 Parent maklum tak naik</span><span class="sf-switch' + (PUSH.notis ? ' on' : '') + '"><i></i></span></button>') + '</div>');
   }
   function changePin() {
     var f = function (id, label) { return '<div class="sf-field"><label for="' + id + '">' + label + '</label><input class="sf-input sf-pin" id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••"></div>'; };
@@ -745,7 +760,7 @@
     t.students.forEach(function (s, i) { s._n = i + 1; (s.status === 'Sampai' || s.status === 'Tak datang' ? done : todo).push(s); });
     var html = '<div class="' + (cls || '') + '"><div class="sf-tripsum"><b>' + c.done + ' daripada ' + c.all + ' selesai</b><span data-sync>' + syncHtml() + '</span></div><div class="sf-progress"><i style="width:' + pct + '%"></i></div>' +
       '<div class="sf-pills" style="margin:0 2px 14px"><span class="sf-pill">Belum ' + (c.all - c.done - c.naik) + '</span><span class="sf-pill ok">Dalam van ' + c.naik + '</span>' +
-      '<span class="sf-pill blue">Sampai ' + c.sampai + '</span><span class="sf-pill no">Tak datang ' + c.tak + '</span></div>';
+      '<span class="sf-pill blue">Sampai ' + c.sampai + '</span><span class="sf-pill no">Tak datang ' + c.tak + '</span>' + (notisCount(t) ? '<span class="sf-pill new">Parent maklum ' + notisCount(t) + '</span>' : '') + '</div>';
     // One tap when the van reaches the school or transit (owner 12 Dec 2026)
     if (c.naik && !t.finishedAt) html += '<button class="sf-allarrive press" data-allarrive>' + I.check + 'Semua dalam van dah sampai (' + c.naik + ')</button>';
     if (!t.ordered && t.students.length > 1 && todo.length) html += '<div class="sf-muted" style="margin:-4px 4px 10px">Susunan ikut kawasan. Tekan ' + '<b>⇅</b> di atas untuk ikut jalan anda.</div>';
@@ -860,11 +875,12 @@
     var html = '<div class="sf-row' + (open ? ' is-open' : '') + (st === 'Tak datang' ? ' is-absent' : '') + '" data-open="' + id + '">' +
       '<div class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '<em>' + s._n + '</em></div>' +
       '<div class="sf-rmain"><div class="sf-name">' + esc(s.name) + (s.notes ? ' <span class="sf-warn" title="Ada nota">' + I.warn + '</span>' : '') + (s.baru ? ' <span class="sf-pill new">Baru</span>' : '') + '</div>' +
-      '<div class="sf-small">' + (st === 'Naik' ? '<b class="sf-in">Dalam van · </b>' : '') + esc(place(t, s)) + '</div></div>' + quick + '</div>';
+      '<div class="sf-small">' + (st === 'Naik' ? '<b class="sf-in">Dalam van · </b>' : '') + esc(place(t, s)) + '</div>' + (s.notis && st !== 'Sampai' ? '<div class="sf-notis">' + I.note + 'Parent: tak naik</div>' : '') + '</div>' + quick + '</div>';
     if (open) {
       var fromRow = '<div>' + (t.leg === 'Pergi' ? I.pin : I.flag) + '<span><b>' + (t.leg === 'Pergi' ? 'Ambil: ' : 'Dari: ') + '</b>' + esc(s.from) + (t.leg === 'Pergi' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
       var toRow = '<div>' + (t.leg === 'Pergi' ? I.flag : I.pin) + '<span><b>' + (t.leg === 'Pergi' ? 'Ke: ' : 'Hantar: ') + '</b>' + esc(s.to) + (t.leg === 'Balik' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
       html += '<div class="sf-detail"><div class="sf-small">' + esc([s.kelas, s.school].filter(Boolean).join(' · ')) + '</div><div class="sf-route">' + fromRow + toRow + '</div>' +
+        (s.notis ? '<div class="sf-note">' + I.note + '<span><b>Parent maklum: tak naik</b><br>' + esc(notisText(s.notis)) + '</span></div>' : '') +
         (s.notes ? '<div class="sf-note">' + I.warn + '<span>' + esc(s.notes) + '</span></div>' : '') + actions(s) + navLinks(t, s) + contact(s) + '</div>';
     }
     return html;
@@ -899,11 +915,14 @@
       '<a class="nav press" href="https://www.google.com/maps/dir/?api=1&destination=' + e + '" target="_blank" rel="noopener">' + I.pin + 'Google Maps</a></div>';
   }
 
+  // One line per parent: Bapa / Ibu, call, WhatsApp (owner 20 Dec 2026; before, the full name in one crowded row).
   function contact(s) {
     if (!s.phones || !s.phones.length) return '';
-    var p = s.phones[0];
-    return '<div class="sf-contact"><a class="tel press" href="tel:+' + esc(p) + '">' + I.phone + esc(s.parent || 'Penjaga') + '</a><a class="wa press" href="https://wa.me/' + esc(p) + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a>' +
-      (s.phones[1] ? '<a class="tel press" href="tel:+' + esc(s.phones[1]) + '">' + I.phone + 'No. 2</a>' : '') + '</div>';
+    return '<div class="sf-people">' + s.phones.map(function (p, i) {
+      var who = (s.phoneLabels || [])[i] || (i ? 'Penjaga 2' : 'Penjaga');
+      return '<div class="sf-person"><b>' + esc(who) + '</b><a class="tel press" href="tel:+' + esc(p) + '" aria-label="Telefon ' + esc(who) + '">' + I.phone + 'Telefon</a>' +
+        '<a class="wa press" href="https://wa.me/' + esc(p) + '" target="_blank" rel="noopener" aria-label="WhatsApp ' + esc(who) + '">' + I.chat + 'WhatsApp</a></div>';
+    }).join('') + '</div>';
   }
 
   function renderSort(movedIndex) {
@@ -944,18 +963,18 @@
   // Log out (owner 16 Dec 2026): marks not yet sent stay on the phone (KEY_QUEUE is kept), and this phone stops getting
   // admin notifications: the server is told while the log-in still works, and the phone's subscription is cancelled
   // (a cancelled one is also removed from NOTIFIKASI the next time a notification is sent).
-  function pushOff(tok, admin) {
+  function pushOff(tok) {
     if (!canPush() || DEMO) return;
     navigator.serviceWorker.getRegistration('/driver/').then(function (reg) { return reg && reg.pushManager.getSubscription(); }).then(function (sub) {
       if (!sub) return;
-      var tell = tok && admin ? api('pushsub', { off: true, sub: sub.toJSON() }, tok) : Promise.resolve();
+      var tell = tok ? api('pushsub', { off: true, sub: sub.toJSON() }, tok) : Promise.resolve();
       return tell.then(function () { return sub.unsubscribe(); });
     }).catch(function () {});
   }
   function logout(expired) {
-    pushOff(expired ? '' : state.token, isAdmin());
+    pushOff(expired ? '' : state.token);
     clearTimeout(pushTimer); pushTimer = null; clearTimeout(flush.t);
-    PUSH = { naik: false, sampai: false, absent: false, finish: false }; pushSent = JSON.stringify(PUSH);
+    PUSH = { naik: false, sampai: false, absent: false, finish: false, notis: false }; pushSent = JSON.stringify(PUSH);
     [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_LOCK, KEY_PUSH].forEach(function (k) { localStorage.removeItem(k); });
     state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', openVans: {}, openTrips: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
     renderLogin(expired ? ERR.AUTH : '');
@@ -965,8 +984,8 @@
   function demoApi(action, data) {
     var db = demoApi.db = demoApi.db || { trips: [
       { key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', ordered: false, note: '', students: [
-        { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 1, Jalan 3/51, Seksyen 3', area: 'Seksyen 3, Jln 3/51', parent: 'Puan Contoh', phones: ['60100000001'], notes: 'Tunggu depan pagar', status: '', baru: false },
-        { id: 'D2', name: 'Siti Nur Aisyah', kelas: 'Tingkatan 2', school: 'SMK Jalan 3', from: 'Transit Flat PKNS (Seksyen 3)', to: 'SMK Jalan 3', address: '', parent: 'Encik Contoh', phones: ['60100000002', '60100000003'], notes: 'Alahan kacang', status: '', baru: false },
+        { id: 'D1', name: 'Aiman Hakim', kelas: 'Darjah 3', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 1, Jalan 3/51, Seksyen 3', area: 'Seksyen 3, Jln 3/51', parent: 'Puan Contoh', phones: ['60100000001'], notes: 'Tunggu depan pagar', status: '', baru: false, notis: { reason: 'Sakit', note: 'demam sejak semalam', at: '5:52 am' } },
+        { id: 'D2', name: 'Siti Nur Aisyah', kelas: 'Tingkatan 2', school: 'SMK Jalan 3', from: 'Transit Flat PKNS (Seksyen 3)', to: 'SMK Jalan 3', address: '', parent: 'Encik Contoh', phones: ['60100000002', '60100000003'], phoneLabels: ['Bapa', 'Ibu'], notes: 'Alahan kacang', status: '', baru: false },
         { id: 'D3', name: 'Danish Iskandar', kelas: 'Darjah 1', school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No 9, Jalan 3/6K, Seksyen 3', area: 'Seksyen 3, Jln 3/6K', parent: 'Puan Demo', phones: ['60100000004'], notes: '', status: '', baru: true }
       ].concat(['Hana Sofea', 'Irfan Haikal', 'Nur Iman', 'Adam Rayyan', 'Aisyah Humaira', 'Luqman Hakim', 'Zara Alya', 'Harith Danish', 'Qistina Sofia', 'Rayyan Iskandar'].map(function (n, k) {
         return { id: 'E' + k, name: n, kelas: 'Darjah ' + (k % 6 + 1), school: 'SK Jalan 3', from: 'Rumah', to: 'SK Jalan 3', address: 'No ' + (k + 10) + ', Jalan 3/' + (40 + k) + ', Seksyen 3', area: 'Seksyen 3, Jln 3/' + (40 + k), parent: 'Penjaga ' + (k + 1), phones: ['6010000010' + k], notes: k === 3 ? 'Asma, bawa inhaler' : '', status: '', baru: false }; })) },
@@ -979,13 +998,13 @@
       : data.pin === '5555' ? { ok: true, token: 'demo-both', driver: { name: 'Demo Ummi', van: 'WA 2438 U', admin: true, driver: true } } : { ok: false, error: 'BAD_LOGIN' };
     else if (action === 'overview') res = me.admin ? { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Cuti akhir tahun' } : { off: false, reason: '' }, vans: [
       { van: 'WA 2438 U', drivers: ['Ummi'], trips: db.trips.map(function (t) { var n = { naik: [], sampai: 0, tak: [] }; t.students.forEach(function (s) { if (s.status === 'Naik') n.naik.push(s.name); if (s.status === 'Sampai') n.sampai++; if (s.status === 'Tak datang') n.tak.push(s.name); });
-        return { key: t.key, leg: t.leg, time: t.time, total: t.students.length, naik: n.naik.length, sampai: n.sampai, tak: n.tak.length, absent: n.tak, inVan: n.naik, finishedAt: t.finishedAt || '', note: t.note }; }) },
+        return { key: t.key, leg: t.leg, time: t.time, total: t.students.length, naik: n.naik.length, sampai: n.sampai, tak: n.tak.length, absent: n.tak, inVan: n.naik, maklum: t.students.filter(function (s) { return s.notis && !s.status; }).map(function (s) { return s.name; }), finishedAt: t.finishedAt || '', note: t.note }; }) },
       { van: 'BGL 6186', drivers: ['Roslan'], trips: [{ key: 'Pergi 6:30 am', leg: 'Pergi', time: '6:30 am', total: 9, naik: 2, sampai: 5, tak: 1, absent: ['Contoh Tak Datang'], inVan: ['Contoh A', 'Contoh B'], finishedAt: '', note: 'Jalan sesak di Seksyen 3' }] },
       { van: 'WKB 2924', drivers: [], trips: [{ key: 'Balik 1:00 pm', leg: 'Balik', time: '1:00 pm', total: 7, naik: 0, sampai: 0, tak: 0, absent: [], inVan: [], finishedAt: '', note: '' }] }] } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'students') res = me.admin ? { ok: true, date: today(), students: db.trips[0].students.map(function (s) { var b = db.trips[1].students.filter(function (x) { return x.id === s.id; })[0];
-      return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, area: s.area, legs: [{ leg: 'Pergi', key: db.trips[0].key, van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', key: db.trips[1].key, van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
+      return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, phoneLabels: s.phoneLabels, area: s.area, legs: [{ leg: 'Pergi', key: db.trips[0].key, van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, notis: s.notis || null, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', key: db.trips[1].key, van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'today') res = { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
-    else if (action === 'pushsub') res = me.admin ? { ok: true } : { ok: false, error: 'NOT_ADMIN' };
+    else if (action === 'pushsub') res = { ok: true };
     else if (action === 'pin') res = data.oldPin === '1234' || data.oldPin === '9999' || data.oldPin === '5555' ? (/^(\d)\1{3}$/.test(data.newPin) || data.newPin === '1234' ? { ok: false, error: 'WEAK_PIN' } : { ok: true }) : { ok: false, error: 'WRONG_PIN' };
     else if (action === 'mark') { db.trips.forEach(function (t) { if (t.key === data.trip) t.students.forEach(function (s) { if (s.id === data.studentId) s.status = data.status; }); }); res = { ok: true }; }
     else if (action === 'order') { var t = db.trips.filter(function (x) { return x.key === data.trip; })[0], pos = {}; data.ids.forEach(function (id, i) { pos[id] = i; }); t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.ordered = true; res = { ok: true }; }

@@ -1,6 +1,6 @@
 // Salut Staff service worker: keeps the app screens on the phone so it opens with a weak signal.
 // Only the app files are cached. /api/staff (pupil data) is never cached here; the app keeps its own copy.
-var CACHE = 'salut-staff-v57';
+var CACHE = 'salut-staff-v58';
 var FILES = ['/driver/', '/driver/app.js', '/driver/staff.css', '/driver/manifest.webmanifest', '/driver/icon-192.png', '/assets/logo-128.png'];
 
 self.addEventListener('install', function (e) {
@@ -27,6 +27,9 @@ self.addEventListener('fetch', function (e) {
 // Admin notifications (owner 13 Dec 2026): a pupil Tak datang, a trip ended. Tapping one opens the app.
 self.addEventListener('push', function (e) {
   var m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'Salut Driver', body: e.data ? e.data.text() : '' }; }
+  // A parent's notice: an open app loads the new list at once (owner 20 Dec 2026).
+  if (String(m.tag || '').indexOf('notis-') === 0) e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    list.forEach(function (c) { c.postMessage({ type: 'notis' }); }); }));
   e.waitUntil(self.registration.showNotification(m.title || 'Salut Driver', {
     body: m.body || '', tag: m.tag || undefined, icon: '/driver/icon-192.png', badge: '/driver/icon-192.png', data: { url: m.url || '/driver/' }
   }));
