@@ -6,7 +6,7 @@
   'use strict';
   var VERSION = '1.0.0';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen' };
-  var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
+  var DEMO = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
   var SET = Object.assign({ relock: 1, sound: true }, readJson(KEY.set) || {});
   var state = { token: localStorage.getItem(KEY.token) || '', me: readJson(KEY.me), tab: 'home', month: '', sum: readJson(KEY.sum), fam: null, famData: null,
