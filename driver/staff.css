@@ -365,3 +365,7 @@ html[data-text="xl"] #app.sf-main > * { zoom: 1.25; }
 .sf-person { display: grid; grid-template-columns: minmax(44px, auto) 1fr 1fr; align-items: center; gap: 8px; font-size: 14px; }
 .sf-person a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 6px; border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 700; text-decoration: none; }
 .sf-person a.tel svg { color: var(--blue); } .sf-person a.wa svg { color: #16a34a; }
+/* Salut Transport (/app/): the Bil | Van switch in the top bar, only for the owner (21 Dec 2026) */
+.sf-side { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .12); flex: none; }
+.sf-side button { border: 0; background: none; min-width: 56px; min-height: 38px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 14.5px; font-weight: 700; color: #dbe6ee; cursor: pointer; }
+.sf-side button.on { background: var(--yellow); color: var(--navy); }

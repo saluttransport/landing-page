@@ -6,12 +6,14 @@
 (function () {
   'use strict';
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
-  var VERSION = '2.8.0';
+  // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /driver/.
+  var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Driver';
+  var VERSION = '2.9.0';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
   var state = { token: localStorage.getItem(KEY_TOKEN) || '', driver: readJson(KEY_DRIVER), data: readJson(KEY_DATA), vans: readJson(KEY_VANS), students: null, q: '', openStu: '', openVans: {}, openTrips: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false };
-  var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
+  var DEMO = U ? U.demo : /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
 
   // ---------- small helpers ----------
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
@@ -77,7 +79,7 @@
   // ---------- Kunci Face ID (owner 13 Dec 2026, cara B): the app opens only after Face ID / Touch ID / fingerprint ----------
   // A passkey on this phone only (WebAuthn, platform authenticator). It locks the screen; it is not the log-in, so the
   // server is not involved. Locks again after 2 minutes in the background.
-  var KEY_LOCK = 'salutStaff.lockId', lockedAt = 0, hiddenAt = 0;
+  var KEY_LOCK = U ? U.lockKey : 'salutStaff.lockId', lockedAt = 0, hiddenAt = 0;
   function canLock() { return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); }
   function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
@@ -86,8 +88,8 @@
   function enableLock() {
     var d = state.driver || {};
     return navigator.credentials.create({ publicKey: {
-      rp: { name: 'Salut Driver', id: location.hostname }, challenge: rnd(32),
-      user: { id: rnd(16), name: d.name || 'Salut Driver', displayName: d.name || 'Salut Driver' },
+      rp: { name: NAME, id: location.hostname }, challenge: rnd(32),
+      user: { id: rnd(16), name: d.name || NAME, displayName: d.name || NAME },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000
     } }).then(function (c) { localStorage.setItem(KEY_LOCK, b64(c.rawId)); });
@@ -100,7 +102,7 @@
     if (!state.token || !lockOn() || document.querySelector('[data-lock]')) return;
     var el = document.createElement('div'); el.className = 'sf-lock'; el.setAttribute('data-lock', '');
     el.innerHTML = '<div class="in"><div class="sf-lock-ic">' + I.lock + '</div>' +
-      '<h2>Salut Driver dikunci</h2><p>Buka dengan Face ID atau cap jari.</p>' +
+      '<h2>' + NAME + ' dikunci</h2><p>Buka dengan Face ID atau cap jari.</p>' +
       '<button class="sf-btn press" data-unlock>Buka</button><button class="sf-textbtn" data-lockout>Log keluar</button><div class="sf-error" data-lockerr hidden></div></div>';
     document.body.appendChild(el); lockedAt = Date.now();
     var go = function () {
@@ -111,7 +113,7 @@
     setTimeout(go, 300);   // iPhone may ask for a tap first; the Buka button is there for that
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 120000) showLock();
+    if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt >= (U ? U.relock() : 120000)) showLock();
   });
   // ---------- Admin notifications (owner 13 Dec 2026): Tak datang and trip end, sent by the server as Web Push ----------
   var VAPID = 'BI7zwtaFTA1ZWUv5y2D7JQMbrj21uKDSNnj_qijaSKAdpkKMDvwPNr7t_-pxSjioRQEd9QKRCk63f9kaQUcYZ5Q';
@@ -194,7 +196,7 @@
     help: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14M12 17h.01"/></svg>',
     info: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
   };
-  var BRAND = '<span class="sf-brandmark" aria-label="Salut Driver"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>D</span><span>R</span><span>I</span><span>V</span><span>E</span><span>R</span></small></span></span>';
+  var BRAND = '<span class="sf-brandmark" aria-label="' + NAME + '"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small>' + (U ? U.word : '<span>D</span><span>R</span><span>I</span><span>V</span><span>E</span><span>R</span>') + '</small></span></span>';
 
   // ---------- API ----------
   function api(action, data, tok) {
@@ -348,7 +350,7 @@
 
   // ---------- frame: top bar + tab bar ----------
   function brandBar() { document.body.classList.remove('is-login'); setTimeout(syncBack, 0);
-    top.innerHTML = '<div class="sf-bar">' + BRAND + (state.driver ? '<span class="sf-vanchip">' + (isDriver() ? I.van + esc(state.driver.van) : I.user + 'Admin') + '</span>' : '') + '</div>';
+    top.innerHTML = '<div class="sf-bar">' + BRAND + (U && U.hasBill() ? U.chip('van') : state.driver ? '<span class="sf-vanchip">' + (isDriver() ? I.van + esc(state.driver.van) : I.user + 'Admin') + '</span>' : '') + '</div>';
   }
   function navBar(title, left, right) { document.body.classList.remove('is-login');
     top.innerHTML = '<div class="sf-nav"><div class="l">' + (left || '') + '</div><h1>' + esc(title) + '</h1><div class="r">' + (right || '') + '</div></div>';
@@ -436,13 +438,13 @@
 
   function renderLogin(err) {
     top.innerHTML = ''; tabs(false); document.body.classList.add('is-login');
-    app.innerHTML = '<div class="sf-login card view-in"><div class="sf-loginmark"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="60" height="60"></span><span class="sf-wordmark big" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>D</span><span>R</span><span>I</span><span>V</span><span>E</span><span>R</span></small></span></div><h1>Log masuk pemandu</h1>' +
+    app.innerHTML = '<div class="sf-login card view-in"><div class="sf-loginmark"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="60" height="60"></span><span class="sf-wordmark big" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small>' + (U ? U.word : '<span>D</span><span>R</span><span>I</span><span>V</span><span>E</span><span>R</span>') + '</small></span></div><h1>' + (U ? 'Log masuk' : 'Log masuk pemandu') + '</h1>' +
       '<div class="sf-muted">Guna nombor telefon dan PIN daripada admin.</div><form data-login>' +
       '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
       '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
       '<button class="sf-btn press" type="submit">Log masuk</button>' + (err ? '<div class="sf-error">' + esc(err) + '</div>' : '') +
       (queue().length ? '<p class="sf-muted" style="margin-top:12px">' + queue().length + ' tanda masih dalam telefon. Ia akan dihantar selepas anda log masuk.</p>' : '') +
-      '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? <a class="sf-help" href="https://wa.me/' + OFFICE_PHONE + '?text=' + encodeURIComponent('Salam admin, saya terlupa PIN app Salut Driver.') + '" target="_blank" rel="noopener">Hubungi admin di WhatsApp</a></p></form></div>';
+      '<p class="sf-muted" style="margin-top:14px">Terlupa PIN? <a class="sf-help" href="https://wa.me/' + OFFICE_PHONE + '?text=' + encodeURIComponent('Salam admin, saya terlupa PIN app ' + NAME + '.') + '" target="_blank" rel="noopener">Hubungi admin di WhatsApp</a></p></form></div>';
     app.querySelector('[data-login]').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sedang semak…';
       api('login', { phone: f.phone.value, pin: f.pin.value }).then(function (res) {
@@ -452,7 +454,8 @@
         // Marks left on the phone by this person are sent now; another person's cannot be sent from this account.
         var q = queue(), mine = q.filter(function (it) { return !it.who || it.who === owner(); });
         if (mine.length < q.length) { saveJson(KEY_QUEUE, mine); setTimeout(function () { toast((q.length - mine.length) + ' tanda akaun lain tidak dapat dihantar dari akaun ini.'); }, 600); }
-        render(); load(); flush();
+        var start = function () { render(); load(); flush(); };
+        if (U) U.signedIn(res, start); else start();
       });
     });
   }
@@ -659,13 +662,13 @@
       '<button class="sf-item press" data-settings><span class="ico" style="background:var(--navy)">' + I.gear + '</span><span class="k">Tetapan</span><span class="chev">' + I.chev + '</span></button>' +
       '<button class="sf-item press" data-reload><span class="ico" style="background:var(--teal)">' + I.refresh + '</span><span class="k">Muat semula senarai</span><span class="chev">' + I.chev + '</span></button>' +
       '<a class="sf-item press" href="https://wa.me/' + OFFICE_PHONE + '" target="_blank" rel="noopener"><span class="ico" style="background:#16a34a">' + I.help + '</span><span class="k">Bantuan: WhatsApp admin</span><span class="chev">' + I.chev + '</span></a>' +
-      '<div class="sf-item"><span class="ico" style="background:#7c8b97">' + I.info + '</span><span class="k">Versi app</span><span class="v">' + VERSION + (DEMO ? ' (demo)' : '') + '</span></div></div>' +
+      '<div class="sf-item"><span class="ico" style="background:#7c8b97">' + I.info + '</span><span class="k">Versi app</span><span class="v">' + (U ? U.version + ' · ' : '') + VERSION + (DEMO ? ' (demo)' : '') + '</span></div></div>' +
       '<div class="sf-section">&nbsp;</div><div class="sf-group card"><button class="sf-item danger press" data-logout>Log keluar</button></div></div>';
     app.innerHTML = html;
     app.querySelector('[data-reload]').onclick = function () { buzz(); toast('Memuat semula…'); load(); };
     app.querySelector('[data-logout]').onclick = function () {
       var n = queue().length;
-      if (confirm(n ? 'Ada ' + n + ' tanda belum dihantar ke pejabat. Ia kekal dalam telefon dan dihantar selepas anda log masuk semula. Log keluar juga?' : 'Log keluar dari Salut Driver?')) logout();
+      if (confirm(n ? 'Ada ' + n + ' tanda belum dihantar ke pejabat. Ia kekal dalam telefon dan dihantar selepas anda log masuk semula. Log keluar juga?' : 'Log keluar dari ' + NAME + '?')) logout();
     };
     app.querySelector('[data-settings]').onclick = function () { buzz(); state.page = 'settings'; render('push'); };
   }
@@ -965,7 +968,7 @@
   // (a cancelled one is also removed from NOTIFIKASI the next time a notification is sent).
   function pushOff(tok) {
     if (!canPush() || DEMO) return;
-    navigator.serviceWorker.getRegistration('/driver/').then(function (reg) { return reg && reg.pushManager.getSubscription(); }).then(function (sub) {
+    navigator.serviceWorker.getRegistration(U ? U.sw[1] : '/driver/').then(function (reg) { return reg && reg.pushManager.getSubscription(); }).then(function (sub) {
       if (!sub) return;
       var tell = tok ? api('pushsub', { off: true, sub: sub.toJSON() }, tok) : Promise.resolve();
       return tell.then(function () { return sub.unsubscribe(); });
@@ -977,6 +980,7 @@
     PUSH = { naik: false, sampai: false, absent: false, finish: false, notis: false }; pushSent = JSON.stringify(PUSH);
     [KEY_TOKEN, KEY_DRIVER, KEY_DATA, KEY_VANS, KEY_LOCK, KEY_PUSH].forEach(function (k) { localStorage.removeItem(k); });
     state = { token: '', driver: null, data: null, vans: null, students: null, q: '', openStu: '', openVans: {}, openTrips: {}, tab: 'today', trip: '', page: '', sorting: null, open: '', showDone: false, showAnyway: false };
+    if (U) U.signedOut();
     renderLogin(expired ? ERR.AUTH : '');
   }
 
@@ -1014,8 +1018,17 @@
   }
 
   // ---------- start ----------
-  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/driver/sw.js', { scope: '/driver/' }).catch(function () {});
+  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register(U ? U.sw[0] : '/driver/sw.js', { scope: U ? U.sw[1] : '/driver/' }).catch(function () {});
   applySet();
   if (state.token && isAdmin()) state.tab = 'home';
-  if (state.token) { render(); load(); flush(); showLock(); } else renderLogin();
+  // Same browser, old Salut Driver still registered for notifications: move them here, so nothing arrives twice.
+  if (U && !DEMO && state.token && canPush() && pushAny(PUSH)) navigator.serviceWorker.getRegistration('/driver/').then(function (reg) {
+    return reg && reg.pushManager.getSubscription().then(function (sub) {
+      if (!sub) return;
+      return api('pushsub', { off: true, sub: sub.toJSON() }).then(function () { return sub.unsubscribe(); }).then(pushReady).then(function () { pushSent = ''; pushSync(); });
+    });
+  }).catch(function () {});
+  var leaving = U && U.takeOut();
+  if (state.token && leaving) logout(leaving === 'expired');
+  else if (state.token) { render(); load(); flush(); if (!(U && U.switched)) showLock(); } else renderLogin();
 })();
