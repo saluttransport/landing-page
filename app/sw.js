@@ -1,7 +1,7 @@
 // Salut Transport (/app/) service worker: keeps the app screens on the phone so it opens with a weak signal.
 // Only the app files are cached. /api/ (pupil and billing data) is never cached here; the app keeps its own copy.
-var CACHE = 'salut-app-v1';
-var FILES = ['/app/', '/app/shell.js', '/driver/app.js', '/driver/staff.css', '/app/manifest.webmanifest', '/assets/app-icon-192.png', '/assets/logo-128.png'];
+var CACHE = 'salut-app-v2';
+var FILES = ['/app/', '/app/shell.js', '/driver/app.js', '/driver/staff.css', '/app/manifest.webmanifest', '/app/icon-192.png', '/assets/logo-128.png'];
 // The billing screens (/admin/) are kept only on a phone that opened them, so a driver's phone never downloads them.
 var LATER = ['/admin/app.js', '/admin/admin.css'];
 
@@ -33,7 +33,7 @@ self.addEventListener('push', function (e) {
   if (String(m.tag || '').indexOf('notis-') === 0) e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
     list.forEach(function (c) { c.postMessage({ type: 'notis' }); }); }));
   e.waitUntil(self.registration.showNotification(m.title || 'Salut Transport', {
-    body: m.body || '', tag: m.tag || undefined, icon: '/assets/app-icon-192.png', badge: '/assets/app-icon-192.png', data: { url: '/app/' }
+    body: m.body || '', tag: m.tag || undefined, icon: '/app/icon-192.png', badge: '/app/icon-192.png', data: { url: '/app/' }
   }));
 });
 self.addEventListener('notificationclick', function (e) {
