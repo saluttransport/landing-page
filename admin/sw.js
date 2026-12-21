@@ -1,6 +1,6 @@
 // Salut Admin service worker: keeps the app screens on the phone. /api/admin (billing data) is never cached here.
-var CACHE = 'salut-admin-v3';
-var FILES = ['/admin/', '/admin/app.js', '/admin/admin.css', '/driver/staff.css', '/admin/manifest.webmanifest', '/driver/icon-192.png', '/assets/logo-128.png'];
+var CACHE = 'salut-admin-v4';
+var FILES = ['/admin/', '/admin/app.js', '/admin/admin.css', '/driver/staff.css', '/admin/manifest.webmanifest', '/admin/icon-192.png', '/assets/logo-128.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (k) { return k.indexOf('salut-admin-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); })); })
