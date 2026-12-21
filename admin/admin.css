@@ -1,8 +1,9 @@
 /* Salut Admin: only what the Salut Driver stylesheet (/driver/staff.css) does not have. */
 .ad-demo { flex: none; background: var(--amber-soft); color: #8a5a00; font-size: 12.5px; font-weight: 600; text-align: center; padding: 6px 12px; }
 @media (prefers-color-scheme: dark) { .ad-demo, .sf-pill.new { color: var(--yellow); } }
-.ad-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 2px 12px; }
-.ad-head .sf-large { margin: 0; font-size: 26px; }
+.ad-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 14px; min-height: 44px; }
+.ad-head .sf-sub { margin: 0; }
+
 .ad-month { font-family: inherit; border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); padding: 9px 14px; font-weight: 700; font-size: 14px; min-height: 44px; color: var(--ink); }
 .ad-hero { padding: 18px; margin-bottom: 10px; }
 .ad-hero .lab { color: var(--muted); font-size: 14px; font-weight: 600; }
