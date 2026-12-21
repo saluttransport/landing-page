@@ -59,3 +59,11 @@ button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .ad-person a svg { color: #16a34a; } .ad-person a + a svg { color: var(--blue); } .ad-copy svg { color: var(--teal); }
 .ad-copy { width: 100%; }
 .ad-tile small { margin-top: 2px; }
+/* Tahap 2: pupils and changes (21 Dec 2026) */
+.ad-row { width: 100%; border: 0; background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.ad-row .sf-rmain > span { display: block; }
+.ad-edit { flex: none; font-size: 14px; font-weight: 700; color: var(--teal); }
+.ad-was { color: var(--muted); text-decoration: line-through; font-size: 14.5px; white-space: normal; }
+.ad-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.ad-select { font-size: 16px; padding: 14px 10px; min-width: 0; appearance: auto; }
+.ad-reject { display: block; margin: 8px auto 0; color: var(--no); }
