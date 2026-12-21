@@ -105,6 +105,10 @@ There is no test suite. Before opening a PR:
 - `concept.css` still has unused `.conceptRibbon` styles from the preview build (safe to remove later).
 
 ## Handoff notes
+- 2026-12-21 (claude): Branch `claude/salut-app`: one staff app "Salut Transport" at `/app/`. `app/shell.js` picks the side after one
+  log-in: Van = `driver/app.js`, Bil = `admin/app.js` (only the owner; the server decides). Inside `/app/` both files see
+  `window.SALUT_APP` (called `U` in them); on `/driver/` and `/admin/` it is missing and they work as before. A change in either
+  file reaches the old address and `/app/`: bump the cache name in `driver/sw.js`, `admin/sw.js` and `app/sw.js`.
 - 2026-10-11 (claude): Branch `claude/second-session`: a child card has a tick "Anak ini bersekolah dua sesi" that opens a second
   school, session and trip (`[data-second]`, field names end in `B-n`, e.g. `sekolahB-1`). `site.js` sends it as one more entry in
   `children` with the same name and date of birth, so `registration.ts` and the Apps Script are unchanged (the Apps Script already flags

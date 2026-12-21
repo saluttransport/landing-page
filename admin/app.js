@@ -4,9 +4,11 @@
 // family note and "Dah dilihat" on a chat message. Same look as Salut Driver (owner: keseragaman).
 (function () {
   'use strict';
-  var VERSION = '1.1.0';
-  var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen' };
-  var DEMO = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
+  // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
+  var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
+  var VERSION = '1.2.0';
+  var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen' };
+  var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
   var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, relock: 1, sound: true }, readJson(KEY.set) || {});
   var state = { token: localStorage.getItem(KEY.token) || '', me: readJson(KEY.me), tab: 'home', month: '', sum: readJson(KEY.sum), fam: null, famData: null,
@@ -46,8 +48,8 @@
     refresh: ic('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>')
   };
   // Logo + wordmark exactly as salut.my, Salut Driver (owner 20 Dec 2026: keseragaman).
-  var BRAND = '<span class="sf-brandmark" aria-label="Salut Admin"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b>' +
-    'SALUT'.split('').map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</b><small>' + 'ADMIN'.split('').map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</small></span></span>';
+  var BRAND = '<span class="sf-brandmark" aria-label="' + NAME + '"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b>' +
+    'SALUT'.split('').map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</b><small>' + (U ? U.word : 'ADMIN'.split('').map(function (c) { return '<span>' + c + '</span>'; }).join('')) + '</small></span></span>';
   var ERR = { BAD_LOGIN: 'Nombor telefon atau PIN salah.', LOCKED: 'Terlalu banyak cubaan. Cuba lagi selepas 15 minit.', NOT_BILL_ADMIN: 'Akaun ini tidak dibenarkan membuka Salut Admin.',
     NETWORK: 'Tiada sambungan internet.', UPSTREAM: 'Server sibuk. Cuba lagi sekejap.', BUSY: 'Server sibuk. Cuba lagi sekejap.', NO_FAMILY: 'Keluarga tidak dijumpai.',
     WRONG_PIN: 'PIN sekarang salah.', SAME_PIN: 'PIN baru sama dengan PIN sekarang.', WEAK_PIN: 'PIN terlalu mudah (contoh 1111 atau 1234). Pilih PIN lain.', BAD_PIN: 'PIN mesti 4 nombor.' };
@@ -91,7 +93,8 @@
       .then(function (res) { if (res && res.token && state.token && action !== 'login') { state.token = res.token; localStorage.setItem(KEY.token, res.token); } return res || { ok: false, error: 'UPSTREAM' }; });
   }
   function failed(res) {
-    if (res.error === 'AUTH' || res.error === 'NOT_BILL_ADMIN') { logout(ERR[res.error] || 'Sila log masuk semula.'); return true; }
+    if (U && res.error === 'NOT_BILL_ADMIN') { U.noBill(); return true; }
+    if (res.error === 'AUTH' || res.error === 'NOT_BILL_ADMIN') { logout(ERR[res.error] || 'Sila log masuk semula.', true); return true; }
     toast(ERR[res.error] || 'Tidak berjaya. Cuba lagi.'); return true;
   }
   function load(quiet) {
@@ -137,7 +140,7 @@
   function rnd(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
   function lockOn() { return !!localStorage.getItem(KEY.lock); }
   function enableLock() {
-    return navigator.credentials.create({ publicKey: { rp: { name: 'Salut Admin', id: location.hostname }, challenge: rnd(32), user: { id: rnd(16), name: 'Salut Admin', displayName: 'Salut Admin' },
+    return navigator.credentials.create({ publicKey: { rp: { name: NAME, id: location.hostname }, challenge: rnd(32), user: { id: rnd(16), name: NAME, displayName: NAME },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } })
       .then(function (c) { localStorage.setItem(KEY.lock, b64(c.rawId)); });
@@ -145,7 +148,7 @@
   function showLock() {
     if (!state.token || !lockOn() || document.querySelector('[data-lock]')) return;
     var el = document.createElement('div'); el.className = 'sf-lock'; el.setAttribute('data-lock', '');
-    el.innerHTML = '<div class="in"><div class="sf-lock-ic">' + I.lock + '</div><h2>Salut Admin dikunci</h2><p>Buka dengan Face ID atau cap jari.</p>' +
+    el.innerHTML = '<div class="in"><div class="sf-lock-ic">' + I.lock + '</div><h2>' + NAME + ' dikunci</h2><p>Buka dengan Face ID atau cap jari.</p>' +
       '<button class="sf-btn press" data-unlock>Buka</button><button class="sf-textbtn" data-lockout>Log keluar</button><div class="sf-error" data-lockerr hidden></div></div>';
     document.body.appendChild(el);
     var go = function () {
@@ -170,7 +173,7 @@
     var sub = state.fam ? 'Kembali' : state.page === 'settings' ? 'Profil' : '';
     top.innerHTML = sub
       ? '<div class="sf-nav"><div class="l"><button class="sf-navbtn" data-back>' + I.back + sub + '</button></div><h1>' + (state.fam ? 'Keluarga' : 'Tetapan') + '</h1><div class="r"></div></div>'
-      : '<div class="sf-bar">' + BRAND + '<span class="sf-vanchip">' + I.user + 'Admin</span></div>';
+      : '<div class="sf-bar">' + BRAND + (U ? U.chip('bil') : '<span class="sf-vanchip">' + I.user + 'Admin</span>') + '</div>';
     var b = top.querySelector('[data-back]'); if (b) b.onclick = function () { state.fam = null; state.famData = null; state.page = ''; render('in'); };
     setTimeout(syncBack, 0);
   }
@@ -233,7 +236,8 @@
       });
     };
   }
-  function logout(msg) {
+  function logout(msg, expired) {
+    if (U) return U.out(expired);
     [KEY.token, KEY.me, KEY.sum, KEY.lock, KEY.paid].forEach(function (k) { localStorage.removeItem(k); });
     state = { token: '', me: null, tab: 'home', month: '', sum: null, fam: null, famData: null, feed: null, msgs: null, q: '', f: 'all', page: '', busy: false };
     tabs.last = null; closeSheet(); renderLogin(msg);
@@ -338,7 +342,7 @@
       '<div class="sf-section">Aplikasi</div><div class="sf-group card">' +
       '<button class="sf-item press" data-settings><span class="ico" style="background:var(--navy)">' + I.gear + '</span><span class="k">Tetapan</span><span class="chev">' + I.chev + '</span></button>' +
       '<button class="sf-item press" data-reload><span class="ico" style="background:var(--teal)">' + I.refresh + '</span><span class="k">Muat semula data</span><span class="chev">' + I.chev + '</span></button>' +
-      '<div class="sf-item"><span class="ico" style="background:#7c8b97">' + I.info + '</span><span class="k">Versi app</span><span class="v">' + VERSION + (DEMO ? ' (demo)' : '') + '</span></div></div>' +
+      '<div class="sf-item"><span class="ico" style="background:#7c8b97">' + I.info + '</span><span class="k">Versi app</span><span class="v">' + (U ? U.version + ' · ' : '') + VERSION + (DEMO ? ' (demo)' : '') + '</span></div></div>' +
       '<div class="sf-section">&nbsp;</div><div class="sf-group card"><button class="sf-item danger press" data-logout>Log keluar</button></div>';
   }
   function seg(key, opts) {
@@ -355,7 +359,7 @@
       (canLock() ? sw('lock', 'Kunci dengan Face ID / cap jari', lockOn()) +
         '<div class="sf-setrow"><div class="k">Kunci semula selepas keluar app</div>' + seg('relock', [['0', 'Serta-merta'], ['1', '1 minit'], ['2', '5 minit']]) + '</div>' : '') +
       '<button class="sf-item press" data-pin><span class="ico" style="background:var(--navy)">' + I.user + '</span><span class="k">Tukar PIN</span><span class="chev">' + I.chev + '</span></button></div>' +
-      '<div class="sf-muted" style="margin:10px 4px">PIN ini sama untuk Salut Admin dan Salut Driver. Tukar di sini, kedua-dua app ikut.</div>';
+      '<div class="sf-muted" style="margin:10px 4px">' + (U ? 'PIN ini sama untuk Bil dan Van.' : 'PIN ini sama untuk Salut Admin dan Salut Driver. Tukar di sini, kedua-dua app ikut.') + '</div>';
   }
   function changePin() {
     var f = function (id, label) { return '<div class="sf-field"><label for="' + id + '">' + label + '</label><input class="sf-input sf-pin" id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••"></div>'; };
@@ -428,7 +432,7 @@
       enableLock().then(function () { el.classList.add('on'); toast('Kunci Face ID dihidupkan'); }, function () { toast('Face ID tidak dapat dihidupkan di telefon ini.'); });
     }; });
     var rl = app.querySelector('[data-reload]'); if (rl) rl.onclick = function () { toast('Memuat semula…'); load(); };
-    var lo = app.querySelector('[data-logout]'); if (lo) lo.onclick = function () { if (confirm('Log keluar dari Salut Admin?')) logout(); };
+    var lo = app.querySelector('[data-logout]'); if (lo) lo.onclick = function () { if (confirm('Log keluar dari ' + NAME + '?')) logout(); };
   }
 
   // ---------- demo (localhost?demo only): invented families, nothing is sent anywhere ----------
@@ -470,7 +474,7 @@
   }
 
   // ---------- start ----------
-  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' }).catch(function () {});
+  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register(U ? U.sw[0] : '/admin/sw.js', { scope: U ? U.sw[1] : '/admin/' }).catch(function () {});
   applySet();
-  if (state.token) { render(); load(true); showLock(); } else renderLogin();
+  if (state.token) { render(); load(true); if (!(U && U.switched)) showLock(); } else renderLogin();
 })();
