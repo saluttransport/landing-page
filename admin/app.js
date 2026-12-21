@@ -4,7 +4,7 @@
 // family note and "Dah dilihat" on a chat message. Same look as Salut Driver (owner: keseragaman).
 (function () {
   'use strict';
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen' };
   var DEMO = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -155,15 +155,17 @@
   // ---------- log-in ----------
   function renderLogin(msg) {
     document.body.classList.add('is-login'); top.innerHTML = ''; tabs(false);
-    app.innerHTML = '<div class="sf-login card"><div class="sf-loginmark">' + BRAND.replace('sf-wordmark"', 'sf-wordmark big"') + '</div><h1>Log masuk</h1>' +
-      '<div class="sf-muted">Guna nombor telefon dan PIN yang sama macam Salut Driver.</div>' +
-      '<div class="sf-field"><label for="ph">Nombor telefon</label><input class="sf-input" id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="01X-XXX XXXX"></div>' +
-      '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••"></div>' +
-      '<div class="sf-error" data-err' + (msg ? '' : ' hidden') + '>' + esc(msg || '') + '</div><button class="sf-btn press" data-login>Log masuk</button></div>';
-    app.querySelector('[data-login]').onclick = function () {
-      var b = this, err = app.querySelector('[data-err]'); b.disabled = true;
+    // Same card, fields and texts as the Salut Driver log-in (owner 21 Dec 2026: the two must look the same).
+    app.innerHTML = '<div class="sf-login card view-in"><div class="sf-loginmark">' + BRAND.replace('sf-wordmark"', 'sf-wordmark big"').replace('width="38" height="38"', 'width="60" height="60"') + '</div><h1>Log masuk admin</h1>' +
+      '<div class="sf-muted">Guna nombor telefon dan PIN Salut Driver.</div><form data-login>' +
+      '<div class="sf-field"><label for="ph">No. telefon</label><input class="sf-input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" required></div>' +
+      '<div class="sf-field"><label for="pin">PIN</label><input class="sf-input sf-pin" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="••••" required></div>' +
+      '<button class="sf-btn press" type="submit">Log masuk</button><div class="sf-error" data-err' + (msg ? '' : ' hidden') + '>' + esc(msg || '') + '</div></form></div>';
+    app.querySelector('[data-login]').onsubmit = function (e) {
+      e.preventDefault();
+      var b = this.querySelector('button'), err = app.querySelector('[data-err]'); b.disabled = true; b.textContent = 'Sedang semak…';
       api('login', { phone: document.getElementById('ph').value, pin: document.getElementById('pin').value }, '').then(function (r) {
-        if (!r.ok) { b.disabled = false; err.textContent = ERR[r.error] || 'Tidak berjaya.'; err.hidden = false; return; }
+        if (!r.ok) { b.disabled = false; b.textContent = 'Log masuk'; err.textContent = ERR[r.error] || 'Tidak berjaya.'; err.hidden = false; return; }
         state.token = r.token; state.me = r.driver; localStorage.setItem(KEY.token, r.token); saveJson(KEY.me, r.driver);
         return api('adm_summary', {}).then(function (s) {
           if (!s.ok) { b.disabled = false; logout(ERR[s.error] || 'Tidak berjaya.'); return; }
