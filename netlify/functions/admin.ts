@@ -3,7 +3,7 @@ import type { Config, Context } from "@netlify/functions";
 // Salut Admin (/admin/, the owner's billing app, 21 Dec 2026) uses the same Apps Script project as Salut Driver, through
 // this function, so the URL and the shared secret never reach the phone. Only log-in, the PIN change and the adm_ actions pass; the Apps
 // Script lets them in only for the phones in BILL_ADMIN_PHONES. No caching anywhere: billing data stays off the CDN.
-const ACTIONS = new Set(["login", "pin", "adm_summary", "adm_family", "adm_feed", "adm_messages", "adm_note", "adm_seen", "adm_students", "adm_edit", "adm_push"]);
+const ACTIONS = new Set(["login", "pin", "adm_summary", "adm_family", "adm_feed", "adm_messages", "adm_note", "adm_seen", "adm_students", "adm_edit", "adm_push", "adm_status"]);
 const MAX_BODY = 8_192;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {

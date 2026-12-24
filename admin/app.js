@@ -106,7 +106,7 @@
     var jobs = [api('adm_summary', { month: state.month }).then(function (r) {
       if (!r.ok) return quiet || failed(r);
       chimeIfPaid(r); state.sum = r; state.month = r.month; saveJson(KEY.sum, r);
-    }), api('adm_messages').then(function (r) { if (r.ok) state.msgs = r; })];
+    }), api('adm_messages').then(function (r) { if (r.ok) state.msgs = r; }), api('adm_status').then(function (r) { if (r.ok) state.st = r; })];
     if (state.tab === 'feed') jobs.push(loadFeed());
     if (!quiet || Date.now() - state.stusAt > 300000) loadStudents(true).then(function () { if (!document.querySelector('[data-sheet]') && !state.page && !(document.activeElement && document.activeElement.hasAttribute('data-sq'))) render(); });
     return Promise.all(jobs).then(function () {
@@ -175,9 +175,9 @@
 
   // ---------- frame ----------
   function header() {
-    var sub = state.fam || state.stu ? 'Kembali' : state.page === 'settings' ? 'Profil' : '';
+    var sub = state.fam || state.stu || state.page === 'list' ? 'Kembali' : state.page === 'settings' ? 'Profil' : '';
     top.innerHTML = sub
-      ? '<div class="sf-nav"><div class="l"><button class="sf-navbtn" data-back>' + I.back + sub + '</button></div><h1>' + (state.stu ? 'Pelajar' : state.fam ? 'Keluarga' : 'Tetapan') + '</h1><div class="r"></div></div>'
+      ? '<div class="sf-nav"><div class="l"><button class="sf-navbtn" data-back>' + I.back + sub + '</button></div><h1>' + (state.stu ? 'Pelajar' : state.fam ? 'Keluarga' : state.page === 'list' ? 'Senarai' : 'Tetapan') + '</h1><div class="r"></div></div>'
       : '<div class="sf-bar">' + BRAND + (U ? U.chip('bil') : '<span class="sf-vanchip">' + I.user + 'Admin</span>') + '</div>';
     var b = top.querySelector('[data-back]'); if (b) b.onclick = function () { if (state.stu) state.stu = ''; else { state.fam = null; state.famData = null; state.page = ''; } render('in'); };
     setTimeout(syncBack, 0);
@@ -214,7 +214,7 @@
     if (!state.token) return renderLogin();
     var cls = anim === 'push' ? 'view-push' : anim === 'in' ? 'view-in' : '';
     document.body.classList.remove('is-login'); header(); tabs(!state.fam && !state.stu);
-    var h = state.stu ? student() : state.fam ? family() : state.tab === 'me' ? (state.page === 'settings' ? settings() : me()) : state.tab === 'stu' ? students() : !state.sum ? skeleton() : { home: home, bills: bills, feed: feed }[state.tab]();
+    var h = state.stu ? student() : state.fam ? family() : state.page === 'list' ? statusList() : state.tab === 'me' ? (state.page === 'settings' ? settings() : me()) : state.tab === 'stu' ? students() : !state.sum ? skeleton() : { home: home, bills: bills, feed: feed }[state.tab]();
     app.innerHTML = '<div class="' + cls + '">' + h + '</div>';
     bind();
   }
@@ -263,10 +263,9 @@
   }
   function home() {
     var s = state.sum, t = s.totals, pct = t.billed ? Math.round(t.paid / t.billed * 100) : 0, h = head(greet() + ', ' + firstName((state.me || {}).name || 'Admin'), t.families ? t.families + ' keluarga · dikemas kini setiap minit' : 'Dikemas kini setiap minit');
-    var wait = pending(); if (wait.length) h += '<div class="sf-group card" style="margin-bottom:10px"><button class="sf-item tall press" data-pending><span class="ad-ic blue">' + I.user + '</span><span class="k"><span class="sf-name">' + wait.length + ' pendaftaran menunggu</span><span class="sf-small">' +
-      esc(wait.map(function (x) { return firstName(x.name); }).slice(0, 4).join(', ')) + '</span></span><span class="chev">' + I.chev + '</span></button></div>';
-    if (!s.months.length) return h + '<div class="sf-empty card"><b>Belum ada bil</b>Bil Januari dibuat sendiri pada 25 Disember, 7 pagi.</div>' + messages();
-    h += '<div class="card ad-hero"><div class="lab">Dah terkumpul</div><div class="amt">' + rm(t.paid) + '</div><div class="of">daripada ' + rm(t.billed) + '</div>' +
+    h += status();
+    if (!s.months.length) return h + '<div class="sf-section">Bil</div><div class="sf-empty card"><b>Belum ada bil</b>Bil Januari dibuat sendiri pada 25 Disember, 7 pagi.</div>' + messages();
+    h += '<div class="sf-section">Bil ' + esc(monthName(s.month)) + '</div><div class="card ad-hero"><div class="lab">Dah terkumpul</div><div class="amt">' + rm(t.paid) + '</div><div class="of">daripada ' + rm(t.billed) + '</div>' +
       '<div class="sf-progress"><i style="width:' + pct + '%"></i></div><div class="ft"><span>' + pct + '%</span><span>Baki ' + rm(t.billed - t.paid) + '</span></div></div>';
     h += '<div class="ad-tiles"><button class="card ad-tile press" data-filter="paid"><b style="color:var(--ok)">' + t.paidCount + '</b><span>Dah bayar</span></button>' +
       '<button class="card ad-tile press" data-filter="due"><b style="color:#b7791f">' + t.dueCount + '</b><span>Belum bayar</span></button>' +
@@ -284,6 +283,45 @@
       return '<button class="sf-item tall press" data-fam="' + esc(p.cid) + '"><span class="ad-ic ok">' + I.check + '</span><span class="k"><span class="sf-name">' + esc(p.parent) + '</span><span class="sf-small">' + esc(when(p.at)) + '</span></span><span class="ad-rm">' + rm(p.amount) + '</span></button>'; }).join('') + '</div>'
       : '<div class="sf-empty card">Belum ada bayaran bulan ini.</div>');
     return h;
+  }
+  // ---------- Status Salut (owner 24 Dec 2026): registrations, routes and warnings, then the bills ----------
+  var WARN = {
+    noBill: ['Belum ada bil bulan ini', 'Active selepas bil dibuat, atau adik baru. Perlu bil susulan (buat masa ni dari menu sheet).', 'no'],
+    stopped: ['Berhenti tapi bil belum dibayar', 'Bil masih mengandungi anak yang dah Stop.', 'no'],
+    mismatch: ['Bil tak sama dengan yuran sekarang', 'Yuran berubah selepas bil dibuat.', 'amber'],
+    noFee: ['Active tanpa yuran', 'Keluarga ini tidak akan dibil.', 'no'],
+    noVan: ['Trip tanpa van atau masa', 'Tiada pemandu untuk trip ini.', 'amber'],
+    noAddr: ['Ambil di rumah tanpa alamat', 'Pemandu tak tahu nak ke mana.', 'amber'],
+    dup: ['Mungkin daftar berganda', 'Menunggu, nama dan tarikh lahir sama.', 'amber']
+  };
+  function wList(k) { var t = state.st; if (!t) return []; return k === 'noVan' || k === 'noAddr' ? t.route[k] : t.warn[k] || []; }
+  function wCount(k) { var t = state.st; return !t ? 0 : k === 'noVan' ? t.route.noVanCount : k === 'noAddr' ? t.route.noAddrCount : k === 'noBill' ? t.warn.noBillCount : wList(k).length; }
+  function status() {
+    var t = state.st; if (!t) return '';
+    var r = t.reg, h = '', keys = Object.keys(WARN).filter(function (k) { return wCount(k); });
+    if (keys.length || t.warn.batch) h += '<div class="sf-section">Perlu perhatian sekarang</div><div class="sf-group card">' + (t.warn.batch ? '<button class="sf-item tall press" data-goto="feed"><span class="ad-ic no">' + I.warn + '</span><span class="k"><span class="sf-name">Larian bil 25hb tak siap</span><span class="sf-small">Sebahagian bil atau invois belum dibuat. Semak Aktiviti.</span></span><span class="chev">' + I.chev + '</span></button>' : '') +
+      keys.map(function (k) { return '<button class="sf-item tall press" data-wlist="' + k + '"><span class="ad-ic ' + WARN[k][2] + '">' + I.warn + '</span><span class="k"><span class="sf-name" style="white-space:normal">' + wCount(k) + ' · ' + WARN[k][0] + '</span><span class="sf-small">' + WARN[k][1] + '</span></span><span class="chev">' + I.chev + '</span></button>'; }).join('') + '</div>';
+    h += '<div class="sf-section">Pendaftaran</div><div class="ad-tiles"><button class="card ad-tile press" data-sgo="active"><b style="color:var(--ok)">' + r.active + '</b><span>Active</span></button>' +
+      '<button class="card ad-tile press" data-sgo="pending"><b style="color:' + (r.pending ? '#b7791f' : 'var(--muted)') + '">' + r.pending + '</b><span>Menunggu</span></button>' +
+      '<button class="card ad-tile press" data-sgo="stop"><b style="color:var(--muted)">' + r.stop + '</b><span>Berhenti</span>' + (r.rejected ? '<small>' + r.rejected + ' ditolak</small>' : '') + '</button></div>' +
+      '<div class="sf-group card" style="margin-top:8px"><button class="sf-item tall press" data-wlist="fresh"><span class="ad-ic blue">' + I.user + '</span><span class="k"><span class="sf-name">' + r.fresh.length + ' pendaftaran baru (7 hari)</span><span class="sf-small">' +
+      esc(r.fresh.slice(0, 4).map(function (x) { return firstName(x.name); }).join(', ') || 'Tiada') + '</span></span><span class="chev">' + I.chev + '</span></button>' +
+      '<button class="sf-item tall press" data-wlist="fee"><span class="ad-ic ' + (r.fee.unpaid ? 'amber' : 'ok') + '">' + (r.fee.unpaid ? I.bill : I.check) + '</span><span class="k"><span class="sf-name">Yuran pendaftaran RM10</span><span class="sf-small">' + r.fee.paid + ' dah bayar · ' + r.fee.unpaid + ' belum · ' + r.fee.exempt + ' dikecualikan</span></span><span class="chev">' + I.chev + '</span></button></div>';
+    if (t.route.vans.length) h += '<div class="sf-section">Laluan</div><div class="sf-group card">' + t.route.vans.map(function (v) {
+      return '<div class="sf-item"><span class="k">\uD83D\uDE8C ' + esc(v.van) + '</span><span class="v">Pergi ' + v.pergi + ' · Balik ' + v.balik + '</span></div>'; }).join('') + '</div>';
+    return h;
+  }
+  var LIST = { fresh: 'Pendaftaran baru, 7 hari lepas', fee: 'Yuran pendaftaran belum bayar' };
+  function statusList() {
+    var k = state.list, t = state.st; if (!t) return skeleton();
+    var title = LIST[k] || (WARN[k] || [''])[0], l = k === 'fresh' ? t.reg.fresh : k === 'fee' ? t.reg.fee.list : wList(k);
+    var h = '<h1 class="sf-large" style="font-size:24px;margin-bottom:4px">' + esc(title) + '</h1><div class="sf-muted" style="margin:0 4px 12px">' + esc(WARN[k] ? WARN[k][1] : l.length + ' orang') + '</div>';
+    if (!l.length) return h + '<div class="sf-empty card"><b>Tiada</b>Semua okay.</div>';
+    return h + '<div class="sf-group card">' + l.map(function (x) {
+      var sub = k === 'fresh' ? x.status + ' · ' + niceDay(x.at) : k === 'fee' ? (x.kids || '') + ' · sejak ' + niceDay(x.at) : k === 'noVan' || k === 'noAddr' ? x.leg + ' · ' + x.parent : k === 'mismatch' ? 'Bil ' + rm(x.amount) + ' · yuran sekarang ' + rm(x.now) :
+        k === 'stopped' ? 'Bil ' + rm(x.amount) + ' · berhenti: ' + x.kids.join(', ') : k === 'noBill' ? x.parent + ' · yuran ' + rm(x.fee) : x.parent;
+      var tag = x.cid ? 'button class="sf-item tall press" data-fam="' + esc(x.cid) + '"' : x.id ? 'button class="sf-item tall press" data-stu="' + esc(x.id) + '"' : 'div class="sf-item tall"';
+      return '<' + tag + '><span class="k"><span class="sf-name">' + esc(x.name || x.parent) + '</span><span class="sf-small">' + esc(sub) + '</span></span>' + (x.cid || x.id ? '<span class="chev">' + I.chev + '</span>' : '') + '</' + tag.split(' ')[0] + '>'; }).join('') + '</div>';
   }
   // Mesej perlu dilihat (owner 20 Dec 2026): a family's WhatsApp about money or stopping. Save it as a note, or mark seen.
   function messages() {
@@ -567,6 +605,8 @@
     app.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editSheet(b.dataset.edit, state.stu); }; });
     app.querySelectorAll('[data-schip]').forEach(function (b) { b.onclick = function () { state.sf = b.dataset.schip; render(); }; });
     var pw = app.querySelector('[data-pending]'); if (pw) pw.onclick = function () { state.tab = 'stu'; state.sf = 'pending'; state.sq = ''; render('in'); app.scrollTop = 0; };
+    app.querySelectorAll('[data-sgo]').forEach(function (b) { b.onclick = function () { state.tab = 'stu'; state.sf = b.dataset.sgo; state.sq = ''; render('in'); app.scrollTop = 0; }; });
+    app.querySelectorAll('[data-wlist]').forEach(function (b) { b.onclick = function () { state.list = b.dataset.wlist; state.page = 'list'; render('push'); app.scrollTop = 0; }; });
     var sq = app.querySelector('[data-sq]'), sc = app.querySelector('[data-sclear]');
     var sdraw = function () { var l = app.querySelector('[data-slist]'); l.innerHTML = stuListHtml(); l.querySelectorAll('[data-stu]').forEach(function (b) { b.onclick = function () { openStudent(b.dataset.stu); }; }); };
     if (sq) {
@@ -639,6 +679,13 @@
     else if (action === 'adm_note') { (db.notes[data.cid] = db.notes[data.cid] || []).push({ at: new Date().toISOString().slice(0, 16), text: data.text }); db.msgs = db.msgs.filter(function (m) { return m.key !== data.src; }); res = { ok: true }; }
     else if (action === 'adm_seen') { db.msgs = db.msgs.filter(function (m) { return m.key !== data.key; }); res = { ok: true }; }
     else if (action === 'adm_push') res = { ok: true };
+    else if (action === 'adm_status') res = { ok: true, today: '2027-02-08', month: '2027-02',
+      reg: { active: 172, pending: 1, stop: 6, rejected: 2, hold: 0, fresh: [{ id: 'STU-90', name: 'Umar Bin Contoh Baru', parent: 'Hafiz Bin Contoh', at: '2027-02-07', status: 'Pending' }, { id: 'STU-2', name: 'Irfan Bin Contoh', parent: 'Rohana Binti Contoh', at: '2027-02-04', status: 'Active' }],
+        fee: { paid: 158, exempt: 9, unpaid: 2, list: [{ parent: 'Hafiz Bin Contoh', kids: 'Umar', at: '2027-02-07' }, { parent: 'Zura Binti Contoh', kids: 'Aisyah, Adam', at: '2027-02-02' }] } },
+      route: { vans: [{ van: 'BGL 6186', pergi: 18, balik: 34 }, { van: 'MCN 8413', pergi: 54, balik: 51 }, { van: 'WA 2438 U', pergi: 47, balik: 70 }, { van: 'WKB 2924', pergi: 17, balik: 31 }],
+        noVan: [{ id: 'STU-4', name: 'Hana Binti Contoh', parent: 'Faridah Binti Contoh', leg: 'Pergi' }], noVanCount: 1, noAddr: [], noAddrCount: 0 },
+      warn: { noFee: [], noBill: [{ id: 'STU-12', name: 'Sofea Binti Contoh', parent: 'Norma Binti Contoh', fee: 60 }], noBillCount: 1, mismatch: [{ cid: 'CUS-5', parent: 'Nizam Bin Contoh', amount: 100, now: 120 }],
+        stopped: [], dup: [], batch: false } };
     else if (action === 'adm_students' || action === 'adm_edit') {
       var S = db.stu = db.stu || db.bills.filter(function (b) { return b.month === '2027-02'; }).reduce(function (a, b) {
         b.kids.forEach(function (k, i) { a.push({ id: 'STU-' + (Number(b.cid.slice(4)) * 2 + i), name: k + ' Bin Contoh', kelas: 'Darjah ' + (a.length % 6 + 1), school: 'SK Jalan 3', session: 'Pagi', trip: 'PERGI DAN BALIK', from: 'Rumah → Sekolah', to: 'Sekolah → Rumah',
