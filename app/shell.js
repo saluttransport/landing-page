@@ -26,7 +26,7 @@
     var a = json(sk(from)), b = json(sk(dest)); ['text', 'theme', 'haptic'].forEach(function (k) { if (a[k] !== undefined) b[k] = a[k]; }); set(sk(dest), JSON.stringify(b));
     set(APP + 'side', to); S.setItem(APP + 'switched', '1'); location.reload();
   }
-  function clearBill() { var s = json(BIL + 'set'); if (s.payPush) { s.payPush = false; set(BIL + 'set', JSON.stringify(s)); } ['token', 'me', 'sum', 'lockId', 'paidSeen'].forEach(function (k) { L.removeItem(BIL + k); }); ['bill', 'side', 'lockId'].forEach(function (k) { L.removeItem(APP + k); }); }
+  function clearBill() { var s = json(BIL + 'set'); if (s.payPush) { s.payPush = false; set(BIL + 'set', JSON.stringify(s)); } ['token', 'me', 'sum', 'lockId', 'paidSeen', 'status', 'msgs', 'stus', 'at'].forEach(function (k) { L.removeItem(BIL + k); }); ['bill', 'side', 'lockId'].forEach(function (k) { L.removeItem(APP + k); }); }
 
   var switched = S.getItem(APP + 'switched') === '1'; S.removeItem(APP + 'switched');
   window.SALUT_APP = {
@@ -60,7 +60,9 @@
 
   function script(src) { var s = document.createElement('script'); s.src = src; document.body.appendChild(s); }
   if (side() === 'bil') {
-    var css = document.createElement('link'), once = false, run = function () { if (!once) { once = true; script('/admin/app.js'); } };
+    // The style and the screens load side by side (owner 24 Dec 2026: open faster); the screens wait only for the style.
+    var css = document.createElement('link'), js = document.createElement('link'), once = false, run = function () { if (!once) { once = true; script('/admin/app.js'); } };
+    js.rel = 'preload'; js.as = 'script'; js.href = '/admin/app.js'; document.head.appendChild(js);
     css.rel = 'stylesheet'; css.href = '/admin/admin.css'; css.onload = css.onerror = run; document.head.appendChild(css); setTimeout(run, 3000);
   } else script('/driver/app.js');
 })();

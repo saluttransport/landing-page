@@ -7,12 +7,12 @@
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
   var VERSION = '2.0.0';
-  var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen' };
+  var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
   var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, relock: 1, sound: true }, readJson(KEY.set) || {});
   var state = { token: localStorage.getItem(KEY.token) || '', me: readJson(KEY.me), tab: 'home', month: '', sum: readJson(KEY.sum), fam: null, famData: null,
-    feed: null, msgs: null, q: '', f: 'all', page: '', busy: false, stu: '', stus: null, stusAt: 0, stusFail: false, sq: '', sf: 'active' };
+    st: readJson(KEY.st), at: localStorage.getItem(KEY.at) || '', feed: null, msgs: readJson(KEY.msgs), q: '', f: 'all', page: '', busy: false, stu: '', stus: readJson(KEY.stus), stusAt: 0, stusFail: false, sq: '', sf: 'active' };
 
   // ---------- helpers ----------
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
@@ -101,20 +101,38 @@
     if (res.error === 'AUTH' || res.error === 'NOT_BILL_ADMIN') { logout(ERR[res.error] || 'Sila log masuk semula.', true); return true; }
     toast(ERR[res.error] || 'Tidak berjaya. Cuba lagi.'); return true;
   }
-  function load(quiet) {
-    if (state.busy) return Promise.resolve(); state.busy = true;
+  // Fast opening (owner 24 Dec 2026): the saved copy shows at once, then ONE call (adm_boot) brings everything new.
+  function keep(r) {
+    if (r.summary && r.summary.ok) { chimeIfPaid(r.summary); state.sum = r.summary; state.month = r.summary.month; saveJson(KEY.sum, r.summary); }
+    if (r.status && r.status.ok) { state.st = r.status; saveJson(KEY.st, r.status); }
+    if (r.messages && r.messages.ok) { state.msgs = r.messages; saveJson(KEY.msgs, r.messages); }
+    if (r.students && r.students.ok) { state.stus = r.students; state.stusAt = Date.now(); state.stusFail = false; try { saveJson(KEY.stus, r.students); } catch (e) { /* phone storage full: kept in memory only */ } }
+    state.at = r.at || new Date().toISOString().slice(0, 16); localStorage.setItem(KEY.at, state.at);
+  }
+  function loadOld(quiet) {
     var jobs = [api('adm_summary', { month: state.month }).then(function (r) {
       if (!r.ok) return quiet || failed(r);
       chimeIfPaid(r); state.sum = r; state.month = r.month; saveJson(KEY.sum, r);
-    }), api('adm_messages').then(function (r) { if (r.ok) state.msgs = r; }), api('adm_status').then(function (r) { if (r.ok) state.st = r; })];
-    if (state.tab === 'feed') jobs.push(loadFeed());
-    if (!quiet || Date.now() - state.stusAt > 300000) loadStudents(true).then(function () { if (!document.querySelector('[data-sheet]') && !state.page && !(document.activeElement && document.activeElement.hasAttribute('data-sq'))) render(); });
+    }), api('adm_messages').then(function (r) { if (r.ok) state.msgs = r; }), api('adm_status').then(function (r) { if (r.ok) state.st = r; }), loadStudents(true)];
+    return Promise.all(jobs);
+  }
+  function load(quiet) {
+    if (state.busy) return Promise.resolve(); state.busy = true; refreshing(true);
+    var job = api('adm_boot', { month: state.month }).then(function (r) {
+      if (r.error === 'UNKNOWN_ACTION' || r.error === 'BAD_REQUEST') return loadOld(quiet);
+      if (!r.ok) return quiet || failed(r);
+      keep(r);
+    });
+    var jobs = [job]; if (state.tab === 'feed') jobs.push(loadFeed());
     return Promise.all(jobs).then(function () {
-      state.busy = false; var a = document.activeElement;
+      state.busy = false; refreshing(false); var a = document.activeElement;
       if (quiet && (state.page || document.querySelector('[data-sheet]') || (a && (a.hasAttribute('data-q') || a.hasAttribute('data-sq'))))) return;   // never redraw under the owner's fingers
       render();
-    });
+    }, function () { state.busy = false; refreshing(false); });
   }
+  // "Mengemas kini…" in the page title while new data is on its way, then the time it came.
+  function refreshing(on) { var e = app.querySelector('[data-fresh]'); if (e) e.textContent = on ? 'Mengemas kini…' : freshText(); }
+  function freshText() { return state.at ? 'Dikemas kini ' + state.at.slice(11, 16) : 'Dikemas kini setiap minit'; }
   function loadFeed() { return api('adm_feed').then(function (r) { if (r.ok) state.feed = r; }); }
   function openFamily(cid) {
     state.fam = cid; state.famData = null; render('push'); app.scrollTop = 0;
@@ -207,7 +225,7 @@
     g.style.transform = 'translateX(' + from * 100 + '%)';
     if (from !== idx) requestAnimationFrame(function () { requestAnimationFrame(function () { g.classList.add('move'); g.style.transform = 'translateX(' + idx * 100 + '%)'; }); });
     tabs.last = idx;
-    bar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { state.tab = b.dataset.tab; state.page = ''; render('in'); app.scrollTop = 0; if (state.tab === 'stu') loadStudents(true).then(function () { if (!document.querySelector('[data-sheet]') && !state.page && !(document.activeElement && document.activeElement.hasAttribute('data-sq'))) render(); }); if (state.tab === 'feed') loadFeed().then(function () { render(); }); }; });
+    bar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { state.tab = b.dataset.tab; state.page = ''; render('in'); app.scrollTop = 0; if (state.tab === 'stu' && Date.now() - state.stusAt > 60000) loadStudents(true).then(function () { if (!document.querySelector('[data-sheet]') && !state.page && !(document.activeElement && document.activeElement.hasAttribute('data-sq'))) render(); }); if (state.tab === 'feed') loadFeed().then(function () { render(); }); }; });
   }
   // Movement only when the page changes (anim), not at every minute's refresh.
   function render(anim) {
@@ -243,8 +261,8 @@
   }
   function logout(msg, expired) {
     if (U) return U.out(expired);
-    [KEY.token, KEY.me, KEY.sum, KEY.lock, KEY.paid].forEach(function (k) { localStorage.removeItem(k); });
-    state = { token: '', me: null, tab: 'home', month: '', sum: null, fam: null, famData: null, feed: null, msgs: null, q: '', f: 'all', page: '', busy: false, stu: '', stus: null, stusAt: 0, stusFail: false, sq: '', sf: 'active' };
+    [KEY.token, KEY.me, KEY.sum, KEY.lock, KEY.paid, KEY.st, KEY.msgs, KEY.stus, KEY.at].forEach(function (k) { localStorage.removeItem(k); });
+    state = { token: '', me: null, tab: 'home', month: '', sum: null, st: null, at: '', fam: null, famData: null, feed: null, msgs: null, q: '', f: 'all', page: '', busy: false, stu: '', stus: null, stusAt: 0, stusFail: false, sq: '', sf: 'active' };
     tabs.last = null; closeSheet(); renderLogin(msg);
   }
 
@@ -255,14 +273,14 @@
   function monthPick() { var s = state.sum; return '<select class="ad-month" data-month aria-label="Bulan">' + (s.months.length ? s.months : ['']).slice().reverse().map(function (m) {
     return '<option value="' + esc(m) + '"' + (m === s.month ? ' selected' : '') + '>' + esc(m ? monthName(m) : 'Tiada bil') + '</option>'; }).join('') + '</select>'; }
   // Heading as in Salut Driver: date, large title, grey line; the month picker sits on the grey line.
-  function head(t, sub) { return '<div class="sf-muted" style="margin:4px 2px 0">' + esc(todayText()) + '</div><h1 class="sf-large">' + esc(t) + '</h1><div class="ad-head"><div class="sf-sub">' + esc(sub) + '</div>' + (state.sum.months.length ? monthPick() : '') + '</div>'; }
+  function head(t, sub, fresh) { return '<div class="sf-muted" style="margin:4px 2px 0">' + esc(todayText()) + '</div><h1 class="sf-large">' + esc(t) + '</h1><div class="ad-head"><div class="sf-sub">' + esc(sub) + (fresh ? (sub ? ' · ' : '') + '<span data-fresh>' + esc(state.busy ? 'Mengemas kini…' : freshText()) + '</span>' : '') + '</div>' + (state.sum.months.length ? monthPick() : '') + '</div>'; }
   function famRow(f) {
     var k = kind(f), amt = k === 'old' ? f.oldAmount + (f.status === 'due' ? f.amount : 0) : f.amount;
     return '<button class="sf-item tall press" data-fam="' + esc(f.cid) + '"><span class="k"><span class="sf-name">' + esc(f.parent) + '</span><span class="sf-small">' + esc(f.kids.join(', ')) + '</span>' +
       (f.note ? '<span class="ad-notel">' + I.note + esc(f.note) + '</span>' : '') + '</span><span class="ad-right"><span class="ad-rm">' + rm(amt) + '</span>' + pill(k) + '</span></button>';
   }
   function home() {
-    var s = state.sum, t = s.totals, pct = t.billed ? Math.round(t.paid / t.billed * 100) : 0, h = head(greet() + ', ' + firstName((state.me || {}).name || 'Admin'), t.families ? t.families + ' keluarga · dikemas kini setiap minit' : 'Dikemas kini setiap minit');
+    var s = state.sum, t = s.totals, pct = t.billed ? Math.round(t.paid / t.billed * 100) : 0, h = head(greet() + ', ' + firstName((state.me || {}).name || 'Admin'), t.families ? t.families + ' keluarga' : '', true);
     h += status();
     if (!s.months.length) return h + '<div class="sf-section">Bil</div><div class="sf-empty card"><b>Belum ada bil</b>Bil Januari dibuat sendiri pada 25 Disember, 7 pagi.</div>' + messages();
     h += '<div class="sf-section">Bil ' + esc(monthName(s.month)) + '</div><div class="card ad-hero"><div class="lab">Dah terkumpul</div><div class="amt">' + rm(t.paid) + '</div><div class="of">daripada ' + rm(t.billed) + '</div>' +
@@ -502,7 +520,7 @@
     var show = function (m) { btns.forEach(function (b) { b.disabled = false; }); btns[1].textContent = yes; err.textContent = m; err.hidden = false; };
     var done = function () { closeSheet(); toast({ approve: 'Pendaftaran diluluskan', reject: 'Pendaftaran ditolak' }[kind] || 'Perubahan disimpan'); render(); };
     api('adm_edit', { id: s.id, kind: kind, set: set, sig: s.sig }).then(function (r) {
-      if (r.ok) { Object.assign(s, r.now); done(); loadStudents(true); return; }
+      if (r.ok) { Object.assign(s, r.now); done(); loadStudents(true); setTimeout(function () { load(true); }, 1500); return; }
       if (r.error === 'AUTH' || r.error === 'NOT_BILL_ADMIN') { closeSheet(); return failed(r); }
       if (r.error === 'CHANGED') return loadStudents(true).then(function () { closeSheet(); toast(ERR.CHANGED); render(); });
       // No answer does not mean it was not saved: look before trying again.
@@ -655,6 +673,8 @@
         late: s === 'd', paidAt: s === 'p' ? m + '-0' + (x[4] || 3) + 'T09:4' + i : '', invoice: i === 6 && j === 1 ? 'ERROR' : 'SENT', url: 'https://www.billplz.com/bills/demo' + i }); }); });
       return { bills: bills, notes: { 'CUS-3': [{ at: '2027-02-06T10:00', text: 'Janji bayar 15hb' }] }, msgs: [{ key: 'm1', at: '2027-02-07T08:15', cid: 'CUS-1', parent: 'Rohana Binti Contoh', text: 'Assalamualaikum, saya bayar hujung minggu ni ye, gaji lambat sikit' }] };
     })();
+    if (action === 'adm_boot') return Promise.all(['adm_summary', 'adm_status', 'adm_messages', 'adm_students'].map(function (x) { return demoApi(x, data); }))
+      .then(function (l) { return { ok: true, at: new Date(Date.now() + 288e5).toISOString().slice(0, 16), summary: l[0], status: l[1], messages: l[2], students: l[3] }; });
     var res;
     if (action === 'login') res = data.pin === '1234' ? { ok: true, token: 'demo', driver: { name: 'Awe', van: 'ADMIN', admin: true } } : { ok: false, error: 'BAD_LOGIN' };
     else if (action === 'adm_summary') {
