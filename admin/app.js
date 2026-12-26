@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.2.7';
+  var VERSION = '2.3.0';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -356,7 +356,7 @@
   }
   // ---------- Status Salut (owner 24 Dec 2026): registrations, routes and warnings, then the bills ----------
   var WARN = {
-    noBill: ['Belum ada bil bulan ini', 'Active selepas bil dibuat, atau adik baru. Perlu bil susulan (buat masa ni dari menu sheet).', 'no'],
+    noBill: ['Belum ada bil bulan ini', 'Active selepas bil dibuat, atau adik baru. Buka keluarga: Buat bil susulan, atau Betulkan bil kalau keluarga dah ada bil.', 'no'],
     stopped: ['Berhenti tapi bil belum dibayar', 'Bil masih mengandungi anak yang dah Stop.', 'no'],
     mismatch: ['Bil tak sama dengan yuran sekarang', 'Yuran berubah selepas bil dibuat.', 'amber'],
     noFee: ['Active tanpa yuran', 'Keluarga ini tidak akan dibil.', 'no'],
@@ -428,6 +428,9 @@
     if (b && b.inv && b.status !== 'paid') h += '<div class="sf-section">Bil ' + esc(monthName(b.month)) + '</div><div class="sf-group card">' +
       '<button class="sf-item tall press" data-billfix="betulkan"><span class="k"><span class="sf-name">Betulkan bil</span><span class="sf-small" style="white-space:normal">Kira semula ikut anak dan yuran sekarang, pautan baru, invois baru</span></span><span class="chev">' + I.chev + '</span></button>' +
       '<button class="sf-item tall press" data-billfix="batal"><span class="k"><span class="sf-name" style="color:var(--no)">Batal bil</span><span class="sf-small" style="white-space:normal">Semua anak berhenti: pautan dipadam, tiada peringatan</span></span><span class="chev">' + I.chev + '</span></button></div>';
+    // Bil susulan (owner 26 Dec 2026): no bill this month yet (registered or made Active after the 25th run).
+    if (!d.bills.some(function (x) { return x.inv; })) h += '<div class="sf-section">Bil bulan ini</div><div class="sf-group card">' +
+      '<button class="sf-item tall press" data-billnew><span class="k"><span class="sf-name">Buat bil susulan</span><span class="sf-small" style="white-space:normal">Belum ada bil bulan ini: bil, pautan bayaran dan invois WhatsApp dibuat sekali</span></span><span class="chev">' + I.chev + '</span></button></div>';
     h += '<div class="sf-section">Nota</div><div class="sf-group card">' + (d.notes.length ? d.notes.slice().reverse().map(function (n) {
       return '<div class="sf-item tall"><span class="ad-ic amber">' + I.note + '</span><span class="k"><span class="sf-name" style="white-space:normal">' + esc(n.text) + '</span><span class="sf-small">' + esc(when(n.at)) + '</span></span></div>'; }).join('') : '') +
       '<button class="sf-item press" data-addnote><span class="k" style="color:var(--teal);font-weight:700">+ Tambah nota</span></button></div>';
@@ -686,8 +689,8 @@
   }
   function closeSheet() { var el = document.querySelector('[data-sheet]'); if (el) el.remove(); }
   // ---------- betulkan / batal bil (Tahap 3) ----------
-  function billRun(inv, action) {
-    return api('adm_bill_start', { invoice: inv, action: action }).then(function (s) {
+  function billRun(inv, action, cid) {
+    return api('adm_bill_start', cid ? { cid: cid, action: action } : { invoice: inv, action: action }).then(function (s) {
       if (!s.ok) return s;
       return api('adm_bill_run', { key: s.key }).then(function (r) { r.key = r.key || s.key; return r; });
     }).then(function (r) {
@@ -704,7 +707,8 @@
     });
   }
   var BILL_ERR = { PAID: 'Bil ni dah dibayar. Tiada apa diubah.', NO_ACTIVE: 'Tiada anak Active dalam keluarga ni. Guna Batal bil.', NO_BILL: 'Bil tak dijumpai dalam bulan semasa.',
-    SLOW: 'Masih diproses. Buka keluarga ni semula sebentar lagi untuk semak.', UPSTREAM: 'Tak pasti siap atau tidak. Buka keluarga ni semula sebentar lagi untuk semak.', NETWORK: 'Tiada sambungan internet.' };
+    SLOW: 'Masih diproses. Buka keluarga ni semula sebentar lagi untuk semak.', UPSTREAM: 'Tak pasti siap atau tidak. Buka keluarga ni semula sebentar lagi untuk semak.', NETWORK: 'Tiada sambungan internet.',
+    HAS_BILL: 'Keluarga ni dah ada bil bulan ini. Guna Betulkan bil.', NO_FAMILY: 'Keluarga tak dijumpai.', TEST_MODE: 'Sistem dalam Test Mode. Tiada bil dibuat.' };
   function billMsg(r) { return BILL_ERR[r.error] || r.message || 'Tidak berjaya. Cuba lagi.'; }
   function billFix(action) {
     var d = state.famData, b = d && d.bills.filter(function (x) { return x.inv && x.status !== 'paid'; })[0]; if (!b) return;
@@ -724,6 +728,20 @@
         '<div class="sf-muted" style="margin:10px 4px 0">Pautan bayaran lama dipadam, pautan baru dibuat, dan invois baru dihantar ke WhatsApp parent. Nombor invois kekal.</div>',
         [['Kembali', closeSheet, 'sec'], ['Betulkan & hantar invois', function () { busy('Membetulkan…'); billRun(b.inv, 'betulkan').then(function (x) {
           closeSheet(); toast(x.ok ? (x.same ? 'Bil dah betul' : 'Bil diganti ' + rm(x.newAmount) + (x.invoiceSent ? ', invois dihantar' : ', invois GAGAL dihantar')) : billMsg(x)); after(); }); }, 'main']]);
+    });
+  }
+  function billNew() {
+    var d = state.famData, cid = state.fam; if (!d || !cid) return;
+    var after = function () { openFamily(cid); load(true); };
+    sheet('Bil susulan', '<div class="sf-muted" data-billbody>Menyemak anak Active dan yuran…</div>', [['Kembali', closeSheet, 'sec']]);
+    billRun('', 'susulan_semak', cid).then(function (r) {
+      if (!document.querySelector('[data-billbody]')) return;
+      if (!r.ok) return sheet('Bil susulan', '<div class="sf-muted">' + esc(r.error === 'NO_ACTIVE' ? 'Tiada anak Active dengan yuran dalam keluarga ni. Semak yuran di tab Pelajar dulu.' : billMsg(r)) + '</div>', [['Tutup', closeSheet, 'sec']]);
+      sheet('Betul ke?', '<div class="sf-muted" style="margin:0 0 8px">' + esc(r.parent) + ' · ' + esc(monthName(r.year + '-' + String(r.month).padStart(2, '0'))) + '</div><div class="sf-group card">' +
+        '<div class="sf-item tall"><span class="k"><span class="sf-small">Jumlah bil</span><span class="sf-name">' + rm(r.newAmount) + '</span><span class="sf-small" style="white-space:normal">' + esc(r.newKids.replace(/\n/g, ', ')) + '</span></span></div></div>' +
+        '<div class="sf-muted" style="margin:10px 4px 0">Bil baru dibuat dengan nombor invois baru, pautan bayaran Billplz dibuat, dan invois dihantar ke WhatsApp parent.</div>',
+        [['Kembali', closeSheet, 'sec'], ['Buat bil & hantar invois', function () { busy('Membuat bil…'); billRun('', 'susulan', cid).then(function (x) {
+          closeSheet(); toast(x.ok ? 'Bil ' + (x.invoice || '') + ' ' + rm(x.newAmount) + (x.invoiceSent ? ', invois dihantar' : ', invois GAGAL dihantar') : billMsg(x)); after(); }); }, 'main']]);
     });
   }
   function busy(t) { var bs = document.querySelectorAll('[data-sheet] [data-b]'); bs.forEach(function (x) { x.disabled = true; }); if (bs.length) bs[bs.length - 1].textContent = t; }
@@ -769,6 +787,7 @@
       api('adm_seen', { key: k }).then(function (r) { if (!r.ok) failed(r); }); }; });
     var an = app.querySelector('[data-addnote]'); if (an) an.onclick = function () { noteSheet(state.fam); };
     app.querySelectorAll('[data-billfix]').forEach(function (x) { x.onclick = function () { billFix(x.dataset.billfix); }; });
+    app.querySelectorAll('[data-billnew]').forEach(function (x) { x.onclick = billNew; });
     var cp = app.querySelector('[data-copy]'); if (cp) cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(cp.dataset.copy) : Promise.reject()).then(function () { toast('Pautan disalin'); }, function () { prompt('Salin pautan:', cp.dataset.copy); }); };
     var st = app.querySelector('[data-settings]'); if (st) st.onclick = function () { scrolls.push(app.scrollTop); state.page = 'settings'; render('push'); app.scrollTop = 0; };
     var pn = app.querySelector('[data-pin]'); if (pn) pn.onclick = changePin;
@@ -822,13 +841,15 @@
         payments: paid.slice().sort(function (a, b) { return b.paidAt.localeCompare(a.paidAt); }).slice(0, 5).map(function (f) { return { cid: f.cid, parent: f.parent, amount: f.amount, at: f.paidAt }; }), families: fams };
     } else if (action === 'adm_bill_start') { demoApi.billAct = data.action; res = { ok: true, key: 'demo-key-0000000000' };
     } else if (action === 'adm_bill_run') {
-      res = { ok: true, key: 'demo-key-0000000000', result: demoApi.billAct === 'semak' ? { ok: true, action: 'semak', oldAmount: 150, newAmount: 75, oldKids: 'Adam Bin Contoh\nAlya Bin Contoh', newKids: 'Adam Bin Contoh', same: false }
+      res = { ok: true, key: 'demo-key-0000000000', result: demoApi.billAct === 'susulan_semak' ? { ok: true, action: 'susulan_semak', parent: 'Keluarga Contoh', year: 2027, month: 2, newAmount: 150, newKids: 'Umar Bin Contoh\nAli Bin Contoh' }
+        : demoApi.billAct === 'susulan' ? { ok: true, action: 'susulan', invoice: 'INV-202702-0099', newAmount: 150, invoiceSent: true }
+        : demoApi.billAct === 'semak' ? { ok: true, action: 'semak', oldAmount: 150, newAmount: 75, oldKids: 'Adam Bin Contoh\nAlya Bin Contoh', newKids: 'Adam Bin Contoh', same: false }
         : { ok: true, action: demoApi.billAct, newAmount: 75, invoiceSent: true } };
     } else if (action === 'adm_family') {
       var bs = db.bills.filter(function (b) { return b.cid === data.cid; }).sort(function (a, b) { return b.month.localeCompare(a.month); });
       res = bs.length ? { ok: true, cid: data.cid, parent: bs[0].parent, phones: [{ phone: '60100000001', label: 'Bapa' }, { phone: '60100000002', label: 'Ibu' }],
         kids: bs[0].kids.map(function (k, i) { return { id: 'STU-' + (Number(data.cid.slice(4)) * 2 + i), name: k + ' Bin Contoh', school: 'SK Jalan 3', session: 'Pagi', fee: 'RM ' + (bs[0].amount / bs[0].kids.length).toFixed(2), pergi: { van: 'WA 2438 U', time: '6:30 am' }, balik: i ? null : { van: 'WA 2438 U', time: '1:30 pm' } }; }),
-        bills: bs.map(function (b, i) { return { key: b.key, month: b.month, amount: b.amount, status: b.status, late: b.late, due: b.month + '-05', paidAt: b.paidAt, url: b.url, invoice: b.invoice, inv: i === 0 ? 'INV-202702-00' + String(10 + Number(data.cid.slice(4))) : '' }; }),
+        bills: bs.map(function (b, i) { return { key: b.key, month: b.month, amount: b.amount, status: b.status, late: b.late, due: b.month + '-05', paidAt: b.paidAt, url: b.url, invoice: b.invoice, inv: i === 0 && data.cid !== 'CUS-8' ? 'INV-202702-00' + String(10 + Number(data.cid.slice(4))) : '' }; }),   // CUS-8: no bill this month (bil susulan)
         sent: [{ month: '2027-02', type: 'MONTHLY_INVOICE', at: '2027-01-25T07:12', ok: data.cid !== 'CUS-6', to: 'Bapa …0001' }, { month: '2027-02', type: 'MONTHLY_INVOICE', at: '2027-01-25T07:12', ok: data.cid !== 'CUS-6', to: 'Ibu …0002' }, { month: '2027-02', type: 'DUE_DATE', at: '2027-02-05T09:00', ok: true, to: 'Bapa …0001' }, { month: '2027-02', type: 'ADMIN_PAID', at: '2027-02-05T09:01', ok: true, to: 'Admin …0277' }, { month: '2027-02', type: 'ADMIN_PAID', at: '2027-02-05T09:01', ok: true, to: 'Admin …3007' }], notes: db.notes[data.cid] || [] } : { ok: false, error: 'NO_FAMILY' };
     } else if (action === 'adm_feed') res = { ok: true, items: [{ at: '2027-02-08T09:41', kind: 'paid', text: 'Faridah Binti Contoh bayar RM80.00', cid: 'CUS-2' }, { at: '2027-02-07T14:30', kind: 'reg', text: 'Pendaftaran baru: Contoh' },
       { at: '2027-02-05T09:00', kind: 'sent', text: 'Peringatan 5hb dihantar: 6 mesej' }, { at: '2027-01-25T07:12', kind: 'warn', text: 'Invois dihantar: 15 mesej, 1 gagal' }] };
