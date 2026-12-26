@@ -1,6 +1,6 @@
 // Salut Transport (/app/) service worker: keeps the app screens on the phone so it opens with a weak signal.
 // Only the app files are cached. /api/ (pupil and billing data) is never cached here; the app keeps its own copy.
-var CACHE = 'salut-app-v2';
+var CACHE = 'salut-app-v4';
 var FILES = ['/app/', '/app/shell.js', '/driver/app.js', '/driver/staff.css', '/app/manifest.webmanifest', '/app/icon-192.png', '/assets/logo-128.png'];
 // The billing screens (/admin/) are kept only on a phone that opened them, so a driver's phone never downloads them.
 var LATER = ['/admin/app.js', '/admin/admin.css'];
@@ -15,15 +15,20 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-// Network first (so an update shows at once), the saved copy when offline.
+// Saved copy first, so the app opens at once even with a weak signal (owner 24 Dec 2026), and a fresh copy is
+// fetched behind it for the next opening. A new version (a new CACHE name above) is installed in full by 'install'.
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.indexOf('/api/') === 0) return;
   if (FILES.concat(LATER).indexOf(url.pathname) < 0) return;
-  e.respondWith(fetch(e.request).then(function (res) {
-    var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+  var fresh = fetch(e.request).then(function (res) {
+    if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
     return res;
-  }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (hit) { return hit || (e.request.mode === 'navigate' ? caches.match('/app/') : Response.error()); }); }));
+  });
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
+    if (hit) { e.waitUntil(fresh.catch(function () {})); return hit; }
+    return fresh.catch(function () { return e.request.mode === 'navigate' ? caches.match('/app/') : Response.error(); });
+  }));
 });
 
 // Admin notifications (owner 13 Dec 2026): a pupil Tak datang, a trip ended. Tapping one opens the app.

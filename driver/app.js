@@ -8,7 +8,7 @@
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /driver/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Driver';
-  var VERSION = '2.9.0';
+  var VERSION = '2.9.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -129,7 +129,7 @@
   // phone has to ask for permission and register for notifications.
   var pushTimer = null, pushSent = JSON.stringify(PUSH);
   document.addEventListener('visibilitychange', function () { if (document.hidden && pushTimer) { clearTimeout(pushTimer); pushTimer = null; pushSync(); } });
-  function pushAny(p) { return p.naik || p.sampai || p.absent || p.finish || p.notis; }
+  function pushAny(p) { return (U && U.payPush()) || p.naik || p.sampai || p.absent || p.finish || p.notis; }
   function pushReady() {
     return navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (sub) {
