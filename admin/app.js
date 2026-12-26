@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.1.0';
+  var VERSION = '2.1.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -610,9 +610,12 @@
   function closeSheet() { var el = document.querySelector('[data-sheet]'); if (el) el.remove(); }
   // ---------- betulkan / batal bil (Tahap 3) ----------
   function billRun(inv, action) {
-    return api('adm_bill_start', { invoice: inv, action: action }).then(function (r) {
-      if (!r.ok) return r;
+    return api('adm_bill_start', { invoice: inv, action: action }).then(function (s) {
+      if (!s.ok) return s;
+      return api('adm_bill_run', { key: s.key }).then(function (r) { r.key = r.key || s.key; return r; });
+    }).then(function (r) {
       if (r.result) return r.result;
+      if (!r.key || (!r.ok && r.error !== 'UPSTREAM' && r.error !== 'NETWORK')) return r;   // refused: nothing to wait for
       var tries = 0;
       return new Promise(function (done) {
         (function ask() {
@@ -739,9 +742,10 @@
         invoices: { bills: fams.length, sent: fams.length - failedInv.length, failed: failedInv.map(function (b) { return { cid: b.cid, parent: b.parent, status: b.invoice }; }) },
         attention: arr.map(function (f) { return { cid: f.cid, parent: f.parent, months: f.oldMonths.length + (f.status === 'due' ? 1 : 0), amount: f.oldAmount + (f.status === 'due' ? f.amount : 0) }; }), errors: 1,
         payments: paid.slice().sort(function (a, b) { return b.paidAt.localeCompare(a.paidAt); }).slice(0, 5).map(function (f) { return { cid: f.cid, parent: f.parent, amount: f.amount, at: f.paidAt }; }), families: fams };
-    } else if (action === 'adm_bill_start') {
-      res = { ok: true, key: 'demo-key-0000000000', result: data.action === 'semak' ? { ok: true, action: 'semak', oldAmount: 150, newAmount: 75, oldKids: 'Adam Bin Contoh\nAlya Bin Contoh', newKids: 'Adam Bin Contoh', same: false }
-        : { ok: true, action: data.action, newAmount: 75, invoiceSent: true } };
+    } else if (action === 'adm_bill_start') { demoApi.billAct = data.action; res = { ok: true, key: 'demo-key-0000000000' };
+    } else if (action === 'adm_bill_run') {
+      res = { ok: true, key: 'demo-key-0000000000', result: demoApi.billAct === 'semak' ? { ok: true, action: 'semak', oldAmount: 150, newAmount: 75, oldKids: 'Adam Bin Contoh\nAlya Bin Contoh', newKids: 'Adam Bin Contoh', same: false }
+        : { ok: true, action: demoApi.billAct, newAmount: 75, invoiceSent: true } };
     } else if (action === 'adm_family') {
       var bs = db.bills.filter(function (b) { return b.cid === data.cid; }).sort(function (a, b) { return b.month.localeCompare(a.month); });
       res = bs.length ? { ok: true, cid: data.cid, parent: bs[0].parent, phones: [{ phone: '60100000001', label: 'Bapa' }, { phone: '60100000002', label: 'Ibu' }],
