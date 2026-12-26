@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.2.5';
+  var VERSION = '2.2.6';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -435,9 +435,19 @@
       var leg = function (n, l) { return l ? n + ' ' + esc(l.van) + ' · ' + esc(niceTime(l.time)) : ''; };
       return '<' + (c.id ? 'button data-stu="' + esc(c.id) + '" class="sf-item tall press"' : 'div class="sf-item tall"') + '><span class="k"><span class="sf-name">' + esc(c.name) + '</span><span class="sf-small">' + esc([c.school, c.session].filter(Boolean).join(' · ')) + '</span>' +
         '<span class="sf-small">' + [leg('Pergi', c.pergi), leg('Balik', c.balik)].filter(Boolean).join('<br>') + '</span></span><span class="ad-rm">' + esc(/^[\d.]+$/.test(c.fee) ? rm(c.fee) : c.fee) + '</span>' + (c.id ? '<span class="chev">' + I.chev + '</span></button>' : '</div>'); }).join('') + '</div>';
-    var sent = d.sent.filter(function (x) { return b && x.month === b.month; }), word = { MONTHLY_INVOICE: 'Invois dihantar', DUE_DATE: 'Peringatan 5hb', OVERDUE: 'Peringatan 10hb', FINAL: 'Peringatan akhir', PAID: 'Resit dihantar' };
+    var word = { MONTHLY_INVOICE: 'Invois dihantar', DUE_DATE: 'Peringatan 5hb', OVERDUE: 'Peringatan 10hb', FINAL: 'Peringatan akhir', PAID: 'Resit dihantar' };
+    var label = function (t) { if (/^ADMIN_/.test(t)) return 'Makluman bayaran ke admin'; var k = Object.keys(word).filter(function (w) { return t.indexOf(w) >= 0; })[0]; return word[k] || t; };
+    // One line per message, with every number it went to (owner 26 Dec 2026: Bapa and Ibu each get the invoice, which
+    // looked like a duplicate). Same kind, same result, within 10 minutes = one message.
+    var sent = [];
+    d.sent.filter(function (x) { return b && x.month === b.month; }).forEach(function (x) {
+      var l = label(x.type), last = sent[sent.length - 1];
+      if (last && last.l === l && last.ok === x.ok && Math.abs(new Date(x.at) - new Date(last.at)) <= 600000) { if (x.to && last.to.indexOf(x.to) < 0) last.to.push(x.to); return; }
+      sent.push({ l: l, ok: x.ok, at: x.at, to: x.to ? [x.to] : [] });
+    });
     if (sent.length) h += '<div class="sf-section">WhatsApp ' + esc(b ? shortMonth(b.month) : '') + '</div><div class="card ad-tl">' + sent.map(function (x) {
-      var w = Object.keys(word).filter(function (k) { return x.type.indexOf(k) >= 0; })[0]; return '<div class="t ' + (x.ok ? 'ok' : 'no') + '"><b>' + esc((word[w] || x.type) + (x.ok ? '' : ' (gagal)')) + '</b><div class="sf-small">' + esc(when(x.at)) + '</div></div>'; }).join('') + '</div>';
+      return '<div class="t ' + (x.ok ? 'ok' : 'no') + '"><b>' + esc(x.l + (x.ok ? '' : ' (gagal)')) + '</b><div class="sf-small">' + esc(when(x.at)) + '</div>' +
+        (x.to.length ? '<div class="sf-small">' + esc('Ke ' + x.to.join(', ')) + '</div>' : '') + '</div>'; }).join('') + '</div>';
     var others = d.bills.filter(function (x) { return !b || x.key !== b.key; });
     if (others.length) h += '<div class="sf-section">Bulan lain</div><div class="sf-group card">' + others.map(function (x) {
       return '<div class="sf-item"><span class="k">' + esc(monthName(x.month)) + '</span><span class="ad-rm">' + rm(x.amount) + '</span>' + pill(x.status === 'paid' ? 'paid' : x.status === 'hold' ? 'hold' : 'old') + '</div>'; }).join('') + '</div>';
@@ -816,7 +826,7 @@
       res = bs.length ? { ok: true, cid: data.cid, parent: bs[0].parent, phones: [{ phone: '60100000001', label: 'Bapa' }, { phone: '60100000002', label: 'Ibu' }],
         kids: bs[0].kids.map(function (k, i) { return { id: 'STU-' + (Number(data.cid.slice(4)) * 2 + i), name: k + ' Bin Contoh', school: 'SK Jalan 3', session: 'Pagi', fee: 'RM ' + (bs[0].amount / bs[0].kids.length).toFixed(2), pergi: { van: 'WA 2438 U', time: '6:30 am' }, balik: i ? null : { van: 'WA 2438 U', time: '1:30 pm' } }; }),
         bills: bs.map(function (b, i) { return { key: b.key, month: b.month, amount: b.amount, status: b.status, late: b.late, due: b.month + '-05', paidAt: b.paidAt, url: b.url, invoice: b.invoice, inv: i === 0 ? 'INV-202702-00' + String(10 + Number(data.cid.slice(4))) : '' }; }),
-        sent: [{ month: '2027-02', type: 'MONTHLY_INVOICE', at: '2027-01-25T07:12', ok: data.cid !== 'CUS-6' }, { month: '2027-02', type: 'DUE_DATE', at: '2027-02-05T09:00', ok: true }], notes: db.notes[data.cid] || [] } : { ok: false, error: 'NO_FAMILY' };
+        sent: [{ month: '2027-02', type: 'MONTHLY_INVOICE', at: '2027-01-25T07:12', ok: data.cid !== 'CUS-6', to: 'Bapa …0001' }, { month: '2027-02', type: 'MONTHLY_INVOICE', at: '2027-01-25T07:12', ok: data.cid !== 'CUS-6', to: 'Ibu …0002' }, { month: '2027-02', type: 'DUE_DATE', at: '2027-02-05T09:00', ok: true, to: 'Bapa …0001' }, { month: '2027-02', type: 'ADMIN_PAID', at: '2027-02-05T09:01', ok: true, to: 'Admin …0277' }, { month: '2027-02', type: 'ADMIN_PAID', at: '2027-02-05T09:01', ok: true, to: 'Admin …3007' }], notes: db.notes[data.cid] || [] } : { ok: false, error: 'NO_FAMILY' };
     } else if (action === 'adm_feed') res = { ok: true, items: [{ at: '2027-02-08T09:41', kind: 'paid', text: 'Faridah Binti Contoh bayar RM80.00', cid: 'CUS-2' }, { at: '2027-02-07T14:30', kind: 'reg', text: 'Pendaftaran baru: Contoh' },
       { at: '2027-02-05T09:00', kind: 'sent', text: 'Peringatan 5hb dihantar: 6 mesej' }, { at: '2027-01-25T07:12', kind: 'warn', text: 'Invois dihantar: 15 mesej, 1 gagal' }] };
     else if (action === 'adm_messages') res = { ok: true, items: db.msgs };
