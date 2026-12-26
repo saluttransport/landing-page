@@ -58,6 +58,43 @@
   if (L.getItem(VAN + 'token') && json(VAN + 'driver').admin && L.getItem(APP + 'bill') === null)
     askBill(L.getItem(VAN + 'token'), function (yes, r) { if (yes === '1') openBill(r); else if (yes) set(APP + 'bill', yes); });
 
+  // Auto-update (owner 26 Dec 2026): an iPhone resumes the app without reloading it, so a new version never showed.
+  // When the app opens or comes back to the front, ask the server (HEAD, which the service worker lets through) for each
+  // app file's ETag. If one changed since last time, drop the saved copy of the changed files and reload, but only when
+  // nothing is open on screen (a form, a sheet, the PIN lock), so nothing being typed is lost.
+  var FILES = ['/app/shell.js', '/driver/app.js', '/driver/staff.css', '/admin/app.js', '/admin/admin.css'], TAGS = APP + 'tags', last = 0, waiting = false;
+  function busy() {
+    var a = document.activeElement;
+    return !!(document.querySelector('[data-sheet], [data-lock], .sf-sheet-wrap, .sf-lock') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)));
+  }
+  function apply(changed) {
+    waiting = false;
+    var drop = window.caches ? caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k.indexOf('salut-app-') === 0; }).map(function (k) {
+        return caches.open(k).then(function (c) { return Promise.all(changed.map(function (f) { return c.delete(f, { ignoreSearch: true }); })); });
+      }));
+    }) : Promise.resolve();
+    drop.catch(function () {}).then(function () { location.reload(); });
+  }
+  function check() {
+    if (demo || !window.fetch || Date.now() - last < 60000) return;
+    last = Date.now();
+    var old = json(TAGS);
+    Promise.all(FILES.map(function (f) {
+      return fetch(f, { method: 'HEAD', cache: 'no-store' }).then(function (r) { return r.ok ? r.headers.get('etag') || '' : ''; }, function () { return ''; });
+    })).then(function (tags) {
+      var now = {}, changed = [];
+      FILES.forEach(function (f, i) { now[f] = tags[i] || old[f] || ''; if (tags[i] && old[f] && old[f] !== tags[i]) changed.push(f); });
+      if (!changed.length) return set(TAGS, JSON.stringify(now));
+      if (busy()) { waiting = true; return; }
+      set(TAGS, JSON.stringify(now));
+      apply(changed);
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { if (waiting) { last = 0; } check(); } });
+  document.addEventListener('focusout', function () { if (waiting) setTimeout(function () { if (waiting && !busy()) { last = 0; check(); } }, 500); });
+  setTimeout(check, 4000);
+
   function script(src) { var s = document.createElement('script'); s.src = src; document.body.appendChild(s); }
   if (side() === 'bil') {
     // The style and the screens load side by side (owner 24 Dec 2026: open faster); the screens wait only for the style.
