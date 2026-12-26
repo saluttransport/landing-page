@@ -69,9 +69,9 @@ button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .ad-reject { display: block; margin: 8px auto 0; color: var(--no); }
 
 /* Pull down to refresh (26 Dec 2026) */
-.ad-ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 56px); transform: translate(-50%, 0); opacity: 0; z-index: 30; pointer-events: none;
+.ad-ptr { position: fixed; left: 50%; top: 0; transform: translate(-50%, 0); opacity: 0; z-index: 30; pointer-events: none;
   width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: var(--card, #fff); border: 1px solid var(--line, rgba(0,0,0,.08)); box-shadow: 0 4px 14px rgba(0,0,0,.18); transition: opacity .15s ease; }
+  background: var(--card, #fff); border: 1px solid var(--line, rgba(0,0,0,.08)); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 .ad-ptr-bg { fill: none; stroke: var(--line, rgba(127,127,127,.25)); stroke-width: 3; }
 .ad-ptr-arc { fill: none; stroke: var(--yellow, #f5b800); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 75.4; stroke-dashoffset: 75.4; }
 .ad-ptr.spin svg { animation: ad-ptr-spin .8s linear infinite; }

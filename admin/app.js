@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.2.1';
+  var VERSION = '2.2.2';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -204,15 +204,21 @@
     pill.innerHTML = '<svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="12" class="ad-ptr-bg"/><circle cx="16" cy="16" r="12" class="ad-ptr-arc" transform="rotate(-90 16 16)"/></svg>';
     document.body.appendChild(pill);
     var arc = pill.querySelector('.ad-ptr-arc'), C = 75.4;
-    var y0 = -1, pull = 0, MARK = 70;
+    var y0 = -1, pull = 0, MARK = 70, HOLD = 56, busy = false;
     var topLevel = function () { return state.token && !state.page && !state.fam && !state.stu && !document.querySelector('[data-sheet]') && !document.querySelector('[data-lock]'); };
-    // Style B (owner 26 Dec 2026): a yellow ring fills as you pull and spins while it refreshes; no words, no time.
-    var show = function (h, spin) {
-      pill.style.opacity = h > 8 ? '1' : '0'; pill.style.transform = 'translate(-50%,' + Math.min(h, MARK + 20) + 'px)';
+    // Style B (owner 26 Dec 2026): the whole page slides down with the finger and a yellow ring sits in the gap above it,
+    // filling as you pull; on release the page holds the gap while the ring spins, then slides back. No words, no time.
+    var show = function (h, spin, anim) {
+      var gap = Math.min(h, MARK + 30), top = app.getBoundingClientRect().top - (parseFloat((app.style.transform.match(/-?[\d.]+/) || [0])[0]) || 0);
+      var ease = anim ? 'transform .25s ease, opacity .2s ease' : 'none';
+      app.style.transition = ease; app.style.transform = gap > 0 ? 'translateY(' + gap + 'px)' : '';
+      pill.style.transition = ease; pill.style.opacity = gap > 20 ? '1' : '0';
+      pill.style.transform = 'translate(-50%,' + (top + Math.max(0, gap - 40) / 2) + 'px)';
       arc.style.strokeDashoffset = spin ? C * 0.3 : C * (1 - Math.min(1, h / MARK));
       pill.classList.toggle('spin', !!spin);
     };
-    app.addEventListener('touchstart', function (e) { y0 = app.scrollTop <= 0 && topLevel() && e.touches.length === 1 ? e.touches[0].clientY : -1; pull = 0; }, { passive: true });
+    var back = function () { show(0, false, true); setTimeout(function () { app.style.transition = ''; app.style.transform = ''; busy = false; }, 280); };
+    app.addEventListener('touchstart', function (e) { y0 = !busy && app.scrollTop <= 0 && topLevel() && e.touches.length === 1 ? e.touches[0].clientY : -1; pull = 0; }, { passive: true });
     app.addEventListener('touchmove', function (e) {
       if (y0 < 0) return; pull = (e.touches[0].clientY - y0) * 0.5;
       if (pull <= 0 || app.scrollTop > 0) { show(0); return; }
@@ -221,7 +227,7 @@
     }, { passive: false });
     app.addEventListener('touchend', function () {
       if (y0 < 0) return; y0 = -1;
-      if (pull > MARK) { show(MARK, true); var done = function () { show(0); }; load(false, true).then(done, done); } else show(0);
+      if (pull > MARK) { busy = true; show(HOLD, true, true); var t0 = Date.now(), fin = function () { setTimeout(back, Math.max(0, 700 - (Date.now() - t0))); }; load(false, true).then(fin, fin); } else if (pull > 0) back();
       pull = 0;
     });
   })();
