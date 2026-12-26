@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.2.3';
+  var VERSION = '2.2.4';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -462,24 +462,36 @@
     var m = { Active: ['ok', 'Active'], Pending: ['new', 'Menunggu'], Stop: ['no', 'Berhenti'], Hold: ['', 'Hold'], Rejected: ['', 'Ditolak'] }[s.status] || ['', s.status || '-'];
     return '<span class="sf-pill ' + m[0] + '">' + esc(m[1]) + '</span>';
   }
+  // One row per child (owner 26 Dec 2026): a child with two records (e.g. SK in the morning, sekolah agama in the
+  // afternoon) shows once. Same child = same name and same parent phone (or parent name when there is no phone).
+  function stuKey(s) { return String(s.name || '').trim().toLowerCase().replace(/\s+/g, ' ') + '|' + (s.phone || String(s.parent || '').trim().toLowerCase()); }
+  function twinsOf(s) { var k = stuKey(s); return stuList().filter(function (x) { return stuKey(x) === k; }).sort(function (a, b) { return String(a.session || '').localeCompare(String(b.session || '')) || a.id.localeCompare(b.id); }); }
+  function inTab(s, want) { return s.status === want || (want === 'Stop' && s.status === 'Hold'); }
   function stuShown() {
-    var q = state.sq.trim().toLowerCase(), want = { active: 'Active', pending: 'Pending', stop: 'Stop' }[state.sf];
+    var q = state.sq.trim().toLowerCase(), want = { active: 'Active', pending: 'Pending', stop: 'Stop' }[state.sf], seen = {}, out = [];
     // Hold pupils were in no tab at all (owner 26 Dec 2026): they show under Berhenti with their own Hold label.
-    return stuList().filter(function (s) { return (s.status === want || (want === 'Stop' && s.status === 'Hold')) && (!q || (s.name + ' ' + s.parent + ' ' + s.id + ' ' + s.school).toLowerCase().indexOf(q) >= 0); })
-      .sort(function (a, b) { return want === 'Pending' ? b.at.localeCompare(a.at) : a.name.localeCompare(b.name); });
+    stuList().filter(function (s) { return inTab(s, want) && (!q || (s.name + ' ' + s.parent + ' ' + s.id + ' ' + s.school).toLowerCase().indexOf(q) >= 0); }).forEach(function (s) {
+      var k = stuKey(s); if (seen[k]) { seen[k].recs.push(s); return; }
+      seen[k] = { first: s, recs: [s] }; out.push(seen[k]);
+    });
+    return out.map(function (g) {
+      var all = twinsOf(g.first).filter(function (x) { return inTab(x, want); }), f = all[0] || g.first;
+      return Object.assign({}, f, { recs: all, fee: all.reduce(function (t, x) { return t + (Number(x.fee) || 0); }, 0),
+        school: all.map(function (x) { return x.school; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(' + ') });
+    }).sort(function (a, b) { return want === 'Pending' ? b.at.localeCompare(a.at) : a.name.localeCompare(b.name); });
   }
   function stuListHtml() {
     var l = stuShown(), cut = l.slice(0, 60), none = state.sf === 'pending' && !state.sq;
     if (!l.length) return '<div class="sf-empty card"><b>' + (none ? 'Tiada pendaftaran menunggu' : 'Tiada pelajar dijumpai') + '</b>' + (none ? 'Pendaftaran baru akan keluar di sini.' : 'Cuba nama lain atau tukar tapisan.') + '</div>';
     return '<div class="sf-list card">' + cut.map(function (s) {
       return '<button class="sf-row press ad-row" data-stu="' + esc(s.id) + '"><span class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</span><span class="sf-rmain"><span class="sf-name">' + esc(s.name) + '</span>' +
-        '<span class="sf-small">' + esc([s.kelas, s.school].filter(Boolean).join(' · ')) + '</span></span><span class="ad-right"><span class="ad-rm">' + (s.fee ? rm(s.fee) : '-') + '</span>' + stuPill(s) + '</span></button>'; }).join('') + '</div>' +
+        '<span class="sf-small">' + esc([s.kelas, s.school, s.recs && s.recs.length > 1 ? s.recs.length + ' sesi' : ''].filter(Boolean).join(' · ')) + '</span></span><span class="ad-right"><span class="ad-rm">' + (s.fee ? rm(s.fee) : '-') + '</span>' + stuPill(s) + '</span></button>'; }).join('') + '</div>' +
       (l.length > cut.length ? '<div class="sf-muted" style="text-align:center;margin:10px 0">' + (l.length - cut.length) + ' lagi. Taip nama untuk cari.</div>' : '');
   }
   function students() {
     var head = '<div class="sf-muted" style="margin:4px 2px 0">' + esc(todayText()) + '</div><h1 class="sf-large">Pelajar</h1>';
     if (!state.stus) return head + '<div class="sf-sub">Memuat senarai…</div>' + (state.stusFail ? '<div class="sf-empty card"><b>Senarai tidak dapat dimuat</b>Semak internet, kemudian tekan tab Pelajar sekali lagi.</div>' : skeleton());
-    var n = function (x) { return stuList().filter(function (s) { return s.status === x || (x === 'Stop' && s.status === 'Hold'); }).length; };
+    var n = function (x) { var k = {}; stuList().forEach(function (s) { if (inTab(s, x)) k[stuKey(s)] = 1; }); return Object.keys(k).length; };
     return head + '<div class="sf-sub">' + n('Active') + ' pelajar Active</div><div class="sf-search">' + I.search + '<input class="sf-input" type="search" data-sq placeholder="Nama anak, penjaga atau ID" aria-label="Cari pelajar" value="' + esc(state.sq) + '" autocomplete="off">' +
       '<button type="button" class="sf-clear" data-sclear aria-label="Padam carian"' + (state.sq ? '' : ' hidden') + '><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></div>' +
       '<div class="ad-chips">' + [['active', 'Active', n('Active')], ['pending', 'Menunggu', n('Pending')], ['stop', 'Berhenti', n('Stop')]].map(function (c) {
@@ -488,24 +500,29 @@
   function stuOf(id) { return stuList().filter(function (s) { return s.id === id; })[0]; }
   function student() {
     var s = stuOf(state.stu); if (!s) return state.stus || state.stusFail ? '<div class="sf-empty card"><b>Pelajar tidak dapat dibuka</b>Tekan Kembali dan cuba lagi.</div>' : skeleton();
-    var line = function (k, v, act) {
-      return '<' + (act ? 'button class="sf-item tall press" data-edit="' + act + '"' : 'div class="sf-item tall"') + '><span class="k"><span class="sf-small">' + esc(k) + '</span><span class="sf-name" style="white-space:normal">' + esc(v) + '</span></span>' +
+    var recs = twinsOf(s), many = recs.length > 1;
+    var line = function (r, k, v, act) {
+      return '<' + (act ? 'button class="sf-item tall press" data-edit="' + act + '" data-sid="' + esc(r.id) + '"' : 'div class="sf-item tall"') + '><span class="k"><span class="sf-small">' + esc(k) + '</span><span class="sf-name" style="white-space:normal">' + esc(v) + '</span></span>' +
         (act ? '<span class="ad-edit">Ubah</span>' : '') + '</' + (act ? 'button' : 'div') + '>'; };
-    var can = s.status === 'Active' || s.status === 'Stop';
     var h = '<div class="sf-profile card"><div class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div><b style="font-size:17px">' + esc(s.name) + '</b><div class="sf-small" style="white-space:normal">' +
-      esc([s.kelas, s.school, s.session].filter(Boolean).join(' · ')) + '</div><div style="margin-top:6px">' + stuPill(s) + '</div></div></div>';
-    if (s.status === 'Pending') {
-      h += (s.dup ? '<div class="sf-alert" style="margin:10px 0">' + I.warn + '<span>' + esc(s.dup) + '</span></div>' : '') +
-        '<div class="sf-section">Pendaftaran baru</div><div class="sf-group card">' + line('Tarikh daftar', when(s.at)) + line('Yuran pendaftaran RM10', s.regFee || 'Tiada bil') + line('Perjalanan', s.trip || '-') +
-        (s.from ? line('Pergi', s.from) : '') + (s.to ? line('Balik', s.to) : '') + '</div>' +
-        '<button class="sf-btn press" data-edit="approve" style="margin-top:14px">Luluskan</button><button class="sf-textbtn ad-reject" data-edit="reject">Tolak pendaftaran</button>';
-    } else {
-      h += '<div class="sf-section">Yuran, van dan status</div><div class="sf-group card">' + line('Yuran sebulan', money(s.fee), can && 'fee') +
-        line('Pergi' + (s.from ? ' (' + s.from + ')' : ''), legWords(s.vp, s.mp), can && 'van') + line('Balik' + (s.to ? ' (' + s.to + ')' : ''), legWords(s.vb, s.mb), can && 'van') +
-        line('Status', { Active: 'Active', Stop: 'Berhenti' }[s.status] || s.status, can && 'status') + (s.start ? line('Tarikh mula', niceDay(s.start)) : '') + '</div>' +
-        (can ? '' : '<div class="sf-muted" style="margin:10px 4px">Pelajar dengan status ini diubah dalam sheet.</div>');
-    }
-    return h + '<div class="sf-section">Penjaga</div><div class="sf-group card">' + line('Nama', s.parent || '-') + line('ID pelajar', s.id) + '</div>' +
+      esc(many ? [s.kelas, recs.length + ' sesi'].filter(Boolean).join(' · ') : [s.kelas, s.school, s.session].filter(Boolean).join(' · ')) + '</div>' + (many ? '' : '<div style="margin-top:6px">' + stuPill(s) + '</div>') + '</div></div>';
+    recs.forEach(function (r) {
+      var can = r.status === 'Active' || r.status === 'Stop', title = many ? esc([r.session ? 'Sesi ' + String(r.session).toLowerCase() : '', r.school].filter(Boolean).join(' · ')) + ' ' + stuPill(r) : '';
+      if (r.status === 'Pending') {
+        h += (r.dup ? '<div class="sf-alert" style="margin:10px 0">' + I.warn + '<span>' + esc(r.dup) + '</span></div>' : '') +
+          '<div class="sf-section">' + (title || 'Pendaftaran baru') + '</div><div class="sf-group card">' + line(r, 'Tarikh daftar', when(r.at)) + line(r, 'Yuran pendaftaran RM10', r.regFee || 'Tiada bil') + line(r, 'Perjalanan', r.trip || '-') +
+          (r.from ? line(r, 'Pergi', r.from) : '') + (r.to ? line(r, 'Balik', r.to) : '') + '</div>' +
+          '<button class="sf-btn press" data-edit="approve" data-sid="' + esc(r.id) + '" style="margin-top:14px">Luluskan</button><button class="sf-textbtn ad-reject" data-edit="reject" data-sid="' + esc(r.id) + '">Tolak pendaftaran</button>';
+      } else {
+        h += '<div class="sf-section">' + (title || 'Yuran, van dan status') + '</div><div class="sf-group card">' + line(r, 'Yuran sebulan', money(r.fee), can && 'fee') +
+          line(r, 'Pergi' + (r.from ? ' (' + r.from + ')' : ''), legWords(r.vp, r.mp), can && 'van') + line(r, 'Balik' + (r.to ? ' (' + r.to + ')' : ''), legWords(r.vb, r.mb), can && 'van') +
+          line(r, 'Status', { Active: 'Active', Stop: 'Berhenti' }[r.status] || r.status, can && 'status') + (r.start ? line(r, 'Tarikh mula', niceDay(r.start)) : '') + line(r, 'ID pelajar', r.id) + '</div>' +
+          (can ? '' : '<div class="sf-muted" style="margin:10px 4px">Pelajar dengan status ini diubah dalam sheet.</div>');
+      }
+    });
+    var total = recs.filter(function (r) { return r.status === 'Active'; }).reduce(function (t, r) { return t + (Number(r.fee) || 0); }, 0);
+    if (many && total) h += '<div class="sf-muted" style="margin:10px 4px">Jumlah yuran sebulan: ' + rm(total) + '</div>';
+    return h + '<div class="sf-section">Penjaga</div><div class="sf-group card">' + line(s, 'Nama', s.parent || '-') + (many ? '' : line(s, 'ID pelajar', s.id)) + '</div>' +
       (s.phone ? '<div class="ad-acts"><div class="ad-person"><b>Penjaga</b><a class="press" href="https://wa.me/' + esc(s.phone) + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a><a class="press" href="tel:+' + esc(s.phone) + '">' + I.phone + 'Telefon</a></div></div>' : '');
   }
   function openStudent(id) { state.stu = id; render('push'); app.scrollTop = 0; if (!stuOf(id)) loadStudents().then(function () { render(); }); }
@@ -718,7 +735,7 @@
       clr.onclick = function () { q.value = ''; state.q = ''; clr.hidden = true; draw(); q.focus(); };
     }
     app.querySelectorAll('[data-stu]').forEach(function (b) { b.onclick = function () { openStudent(b.dataset.stu); }; });
-    app.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editSheet(b.dataset.edit, state.stu); }; });
+    app.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editSheet(b.dataset.edit, b.dataset.sid || state.stu); }; });
     app.querySelectorAll('[data-schip]').forEach(function (b) { b.onclick = function () { state.sf = b.dataset.schip; render(); }; });
     var pw = app.querySelector('[data-pending]'); if (pw) pw.onclick = function () { state.tab = 'stu'; state.sf = 'pending'; state.sq = ''; render('in'); app.scrollTop = 0; };
     app.querySelectorAll('[data-sgo]').forEach(function (b) { b.onclick = function () { state.tab = 'stu'; state.sf = b.dataset.sgo; state.sq = ''; render('in'); app.scrollTop = 0; }; });
@@ -814,6 +831,7 @@
         b.kids.forEach(function (k, i) { a.push({ id: 'STU-' + (Number(b.cid.slice(4)) * 2 + i), name: k + ' Bin Contoh', kelas: 'Darjah ' + (a.length % 6 + 1), school: 'SK Jalan 3', session: 'Pagi', trip: 'PERGI DAN BALIK', from: 'Rumah → Sekolah', to: 'Sekolah → Rumah',
           parent: b.parent, phone: '60100000001', at: '2026-11-01T10:00', regFee: '', dup: '', status: 'Active', fee: b.amount / b.kids.length, vp: 'WA 2438 U', mp: '6:30 am', vb: i ? '' : 'BGL 6186', mb: '1:00 pm', start: '2027-01-04', sig: 'x' }); }); return a; }, [])
         .concat([{ id: 'STU-90', name: 'Umar Bin Contoh Baru', kelas: 'Darjah 1', school: 'SK Jalan 4', session: 'Petang', trip: 'PERGI SAHAJA', from: 'Rumah → Sekolah', to: '', parent: 'Hafiz Bin Contoh', phone: '60100000009', at: '2027-02-07T14:30', regFee: 'Dibayar', dup: '', status: 'Pending', fee: 0, vp: '', mp: '', vb: '', mb: '', start: '', sig: 'x' },
+          { id: 'STU-92', name: 'Laila Binti Contoh Lama', kelas: 'Darjah 5', school: 'SRA Wardah Addin', session: 'Petang', trip: 'PERGI DAN BALIK', from: 'Sekolah → SRA', to: 'SRA → Rumah', parent: 'Nora Binti Contoh', phone: '60100000010', at: '2026-11-01T10:00', regFee: '', dup: '', status: 'Stop', fee: 60, vp: 'WAU', mp: '1:00 pm', vb: 'WAU', mb: '6:00 pm', start: '2027-01-04', sig: 'x' },
           { id: 'STU-91', name: 'Laila Binti Contoh Lama', kelas: 'Darjah 5', school: 'SK Jalan 3', session: 'Pagi', trip: 'BALIK SAHAJA', from: '', to: 'Sekolah → Rumah', parent: 'Nora Binti Contoh', phone: '60100000010', at: '2026-11-01T10:00', regFee: '', dup: '', status: 'Stop', fee: 90, vp: '', mp: '', vb: 'WKB 2924', mb: '1:30 pm', start: '2027-01-04', sig: 'x' }]);
       if (action === 'adm_students') res = { ok: true, students: S, vans: ['WA 2438 U', 'BGL 6186', 'WKB 2924', 'MCN 8413'], pergi: ['6:30 am', '7:00 am', '11:30 am', '12:00 pm'], balik: ['1:00 pm', '1:30 pm', '6:00 pm', '6:40 pm'], next: '2027-03' };
       else {
