@@ -6,13 +6,13 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.2.2';
-  var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
+  var VERSION = '2.2.3';
+  var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
   var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, relock: 1, sound: true }, readJson(KEY.set) || {});
   var state = { token: localStorage.getItem(KEY.token) || '', me: readJson(KEY.me), tab: 'home', month: '', sum: readJson(KEY.sum), fam: null, famData: null,
-    st: readJson(KEY.st), at: localStorage.getItem(KEY.at) || '', feed: null, msgs: readJson(KEY.msgs), q: '', f: 'all', page: '', busy: false, stu: '', stus: readJson(KEY.stus), stusAt: 0, stusFail: false, sq: '', sf: 'active' };
+    st: readJson(KEY.st), at: localStorage.getItem(KEY.at) || '', feed: readJson(KEY.feed), msgs: readJson(KEY.msgs), q: '', f: 'all', page: '', busy: false, stu: '', stus: readJson(KEY.stus), stusAt: 0, stusFail: false, sq: '', sf: 'active' };
 
   // ---------- helpers ----------
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
@@ -136,12 +136,19 @@
       state.busy = false; refreshing(false); var a = document.activeElement;
       if (quiet && (state.page || document.querySelector('[data-sheet]') || (a && (a.hasAttribute('data-q') || a.hasAttribute('data-sq'))))) return;   // never redraw under the owner's fingers
       render();
-    }, function () { state.busy = false; refreshing(false); }).then(function () { if (again) return load(true, true); });
+    }, function () { state.busy = false; refreshing(false); }).then(function () { if (again) setTimeout(function () { load(true, true); }, 0); });   // not waited on: the ring stops as soon as the ready copy is in
   }
   // "Mengemas kini…" in the page title while new data is on its way, then the time it came.
   function refreshing(on) { var e = app.querySelector('[data-fresh]'); if (e) e.textContent = on ? 'Mengemas kini…' : freshText(); }
   function freshText() { return state.at ? 'Dikemas kini ' + state.at.slice(11, 16) : 'Dikemas kini setiap minit'; }
-  function loadFeed() { return api('adm_feed').then(function (r) { if (r.ok) state.feed = r; }); }
+  // Aktiviti (owner 26 Dec 2026: "lama gila"): the saved copy shows at once, the server's ready copy (rebuilt every 5 minutes)
+  // comes in a second or two, and if that copy is over a minute old a fresh one follows.
+  function loadFeed(fresh) {
+    return api('adm_feed', fresh ? { fresh: true } : {}).then(function (r) {
+      if (!r.ok) return; state.feed = r; try { saveJson(KEY.feed, r); } catch (e) { /* phone storage full */ }
+      if (!fresh && r.cached && r.age > 60) return loadFeed(true).then(function () { if (state.tab === 'feed' && !state.page && !document.querySelector('[data-sheet]')) render(); });
+    });
+  }
   function openFamily(cid) {
     state.fam = cid; state.famData = null; render('push'); app.scrollTop = 0;
     api('adm_family', { cid: cid }).then(function (r) { if (state.fam !== cid) return; if (!r.ok) { failed(r); state.fam = null; } else state.famData = r; render(); });
@@ -227,7 +234,7 @@
     }, { passive: false });
     app.addEventListener('touchend', function () {
       if (y0 < 0) return; y0 = -1;
-      if (pull > MARK) { busy = true; show(HOLD, true, true); var t0 = Date.now(), fin = function () { setTimeout(back, Math.max(0, 700 - (Date.now() - t0))); }; load(false, true).then(fin, fin); } else if (pull > 0) back();
+      if (pull > MARK) { busy = true; show(HOLD, true, true); var t0 = Date.now(), fin = function () { setTimeout(back, Math.max(0, 700 - (Date.now() - t0))); }; load(false, false).then(fin, fin); } else if (pull > 0) back();
       pull = 0;
     });
   })();
@@ -302,7 +309,7 @@
   }
   function logout(msg, expired) {
     if (U) return U.out(expired);
-    [KEY.token, KEY.me, KEY.sum, KEY.lock, KEY.paid, KEY.st, KEY.msgs, KEY.stus, KEY.at].forEach(function (k) { localStorage.removeItem(k); });
+    [KEY.token, KEY.me, KEY.sum, KEY.lock, KEY.paid, KEY.st, KEY.msgs, KEY.stus, KEY.at, KEY.feed].forEach(function (k) { localStorage.removeItem(k); });
     state = { token: '', me: null, tab: 'home', month: '', sum: null, st: null, at: '', fam: null, famData: null, feed: null, msgs: null, q: '', f: 'all', page: '', busy: false, stu: '', stus: null, stusAt: 0, stusFail: false, sq: '', sf: 'active' };
     tabs.last = null; closeSheet(); renderLogin(msg);
   }
