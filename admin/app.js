@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.2.4';
+  var VERSION = '2.2.5';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -150,7 +150,7 @@
     });
   }
   function openFamily(cid) {
-    state.fam = cid; state.famData = null; render('push'); app.scrollTop = 0;
+    scrolls.push(app.scrollTop); state.fam = cid; state.famData = null; render('push'); app.scrollTop = 0;
     api('adm_family', { cid: cid }).then(function (r) { if (state.fam !== cid) return; if (!r.ok) { failed(r); state.fam = null; } else state.famData = r; render(); });
   }
 
@@ -245,12 +245,16 @@
     top.innerHTML = sub
       ? '<div class="sf-nav"><div class="l"><button class="sf-navbtn" data-back>' + I.back + sub + '</button></div><h1>' + (state.stu ? 'Pelajar' : state.fam ? 'Keluarga' : state.page === 'list' ? 'Senarai' : 'Tetapan') + '</h1><div class="r"></div></div>'
       : '<div class="sf-bar">' + BRAND + (U ? U.chip('bil') : '<span class="sf-vanchip">' + I.user + 'Admin</span>') + '</div>';
-    var b = top.querySelector('[data-back]'); if (b) b.onclick = function () { if (state.stu) state.stu = ''; else { state.fam = null; state.famData = null; state.page = ''; } render('in'); };
+    var b = top.querySelector('[data-back]'); if (b) b.onclick = function () {
+      if (state.stu) state.stu = ''; else { state.fam = null; state.famData = null; state.page = ''; }
+      // Back returns to the same place on the page before (owner 26 Dec 2026), not to the top.
+      var y = scrolls.length ? scrolls.pop() : 0; render('in'); app.scrollTop = y; requestAnimationFrame(function () { app.scrollTop = y; });
+    };
     setTimeout(syncBack, 0);
   }
   // Back, as in Salut Driver: Keluarga and Tetapan keep one history entry, so a swipe or Android's back returns to the
   // page before instead of closing the app.
-  var backSkip = 0;
+  var backSkip = 0, scrolls = [];   // scroll position of each page left by going deeper
   function syncBack() {
     var want = state.token ? (state.fam || state.page ? 1 : 0) + (state.stu ? 1 : 0) : 0, have = (history.state && history.state.d) || 0;
     while (have < want) { have++; history.pushState({ sub: 1, d: have }, ''); }
@@ -273,7 +277,7 @@
     g.style.transform = 'translateX(' + from * 100 + '%)';
     if (from !== idx) requestAnimationFrame(function () { requestAnimationFrame(function () { g.classList.add('move'); g.style.transform = 'translateX(' + idx * 100 + '%)'; }); });
     tabs.last = idx;
-    bar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { state.tab = b.dataset.tab; state.page = ''; render('in'); app.scrollTop = 0; if (state.tab === 'stu' && Date.now() - state.stusAt > 60000) loadStudents(true).then(function () { if (!document.querySelector('[data-sheet]') && !state.page && !(document.activeElement && document.activeElement.hasAttribute('data-sq'))) render(); }); if (state.tab === 'feed') loadFeed().then(function () { render(); }); }; });
+    bar.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { scrolls = []; state.tab = b.dataset.tab; state.page = ''; render('in'); app.scrollTop = 0; if (state.tab === 'stu' && Date.now() - state.stusAt > 60000) loadStudents(true).then(function () { if (!document.querySelector('[data-sheet]') && !state.page && !(document.activeElement && document.activeElement.hasAttribute('data-sq'))) render(); }); if (state.tab === 'feed') loadFeed().then(function () { render(); }); }; });
   }
   // Movement only when the page changes (anim), not at every minute's refresh.
   function render(anim) {
@@ -525,7 +529,7 @@
     return h + '<div class="sf-section">Penjaga</div><div class="sf-group card">' + line(s, 'Nama', s.parent || '-') + (many ? '' : line(s, 'ID pelajar', s.id)) + '</div>' +
       (s.phone ? '<div class="ad-acts"><div class="ad-person"><b>Penjaga</b><a class="press" href="https://wa.me/' + esc(s.phone) + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a><a class="press" href="tel:+' + esc(s.phone) + '">' + I.phone + 'Telefon</a></div></div>' : '');
   }
-  function openStudent(id) { state.stu = id; render('push'); app.scrollTop = 0; if (!stuOf(id)) loadStudents().then(function () { render(); }); }
+  function openStudent(id) { scrolls.push(app.scrollTop); state.stu = id; render('push'); app.scrollTop = 0; if (!stuOf(id)) loadStudents().then(function () { render(); }); }
 
   // ----- the forms -----
   function pick(id, label, list, val, none) {
@@ -739,7 +743,7 @@
     app.querySelectorAll('[data-schip]').forEach(function (b) { b.onclick = function () { state.sf = b.dataset.schip; render(); }; });
     var pw = app.querySelector('[data-pending]'); if (pw) pw.onclick = function () { state.tab = 'stu'; state.sf = 'pending'; state.sq = ''; render('in'); app.scrollTop = 0; };
     app.querySelectorAll('[data-sgo]').forEach(function (b) { b.onclick = function () { state.tab = 'stu'; state.sf = b.dataset.sgo; state.sq = ''; render('in'); app.scrollTop = 0; }; });
-    app.querySelectorAll('[data-wlist]').forEach(function (b) { b.onclick = function () { state.list = b.dataset.wlist; state.page = 'list'; render('push'); app.scrollTop = 0; }; });
+    app.querySelectorAll('[data-wlist]').forEach(function (b) { b.onclick = function () { scrolls.push(app.scrollTop); state.list = b.dataset.wlist; state.page = 'list'; render('push'); app.scrollTop = 0; }; });
     var sq = app.querySelector('[data-sq]'), sc = app.querySelector('[data-sclear]');
     var sdraw = function () { var l = app.querySelector('[data-slist]'); l.innerHTML = stuListHtml(); l.querySelectorAll('[data-stu]').forEach(function (b) { b.onclick = function () { openStudent(b.dataset.stu); }; }); };
     if (sq) {
@@ -753,7 +757,7 @@
     var an = app.querySelector('[data-addnote]'); if (an) an.onclick = function () { noteSheet(state.fam); };
     app.querySelectorAll('[data-billfix]').forEach(function (x) { x.onclick = function () { billFix(x.dataset.billfix); }; });
     var cp = app.querySelector('[data-copy]'); if (cp) cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(cp.dataset.copy) : Promise.reject()).then(function () { toast('Pautan disalin'); }, function () { prompt('Salin pautan:', cp.dataset.copy); }); };
-    var st = app.querySelector('[data-settings]'); if (st) st.onclick = function () { state.page = 'settings'; render('push'); app.scrollTop = 0; };
+    var st = app.querySelector('[data-settings]'); if (st) st.onclick = function () { scrolls.push(app.scrollTop); state.page = 'settings'; render('push'); app.scrollTop = 0; };
     var pn = app.querySelector('[data-pin]'); if (pn) pn.onclick = changePin;
     // Settings change in place so the glass pill can slide, as in Salut Driver
     app.querySelectorAll('[data-seg]').forEach(function (b) { b.onclick = function () {
