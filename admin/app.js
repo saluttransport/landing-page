@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.0.2';
+  var VERSION = '2.0.3';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -416,7 +416,8 @@
   }
   function stuShown() {
     var q = state.sq.trim().toLowerCase(), want = { active: 'Active', pending: 'Pending', stop: 'Stop' }[state.sf];
-    return stuList().filter(function (s) { return s.status === want && (!q || (s.name + ' ' + s.parent + ' ' + s.id + ' ' + s.school).toLowerCase().indexOf(q) >= 0); })
+    // Hold pupils were in no tab at all (owner 26 Dec 2026): they show under Berhenti with their own Hold label.
+    return stuList().filter(function (s) { return (s.status === want || (want === 'Stop' && s.status === 'Hold')) && (!q || (s.name + ' ' + s.parent + ' ' + s.id + ' ' + s.school).toLowerCase().indexOf(q) >= 0); })
       .sort(function (a, b) { return want === 'Pending' ? b.at.localeCompare(a.at) : a.name.localeCompare(b.name); });
   }
   function stuListHtml() {
@@ -430,7 +431,7 @@
   function students() {
     var head = '<div class="sf-muted" style="margin:4px 2px 0">' + esc(todayText()) + '</div><h1 class="sf-large">Pelajar</h1>';
     if (!state.stus) return head + '<div class="sf-sub">Memuat senarai…</div>' + (state.stusFail ? '<div class="sf-empty card"><b>Senarai tidak dapat dimuat</b>Semak internet, kemudian tekan tab Pelajar sekali lagi.</div>' : skeleton());
-    var n = function (x) { return stuList().filter(function (s) { return s.status === x; }).length; };
+    var n = function (x) { return stuList().filter(function (s) { return s.status === x || (x === 'Stop' && s.status === 'Hold'); }).length; };
     return head + '<div class="sf-sub">' + n('Active') + ' pelajar Active</div><div class="sf-search">' + I.search + '<input class="sf-input" type="search" data-sq placeholder="Nama anak, penjaga atau ID" aria-label="Cari pelajar" value="' + esc(state.sq) + '" autocomplete="off">' +
       '<button type="button" class="sf-clear" data-sclear aria-label="Padam carian"' + (state.sq ? '' : ' hidden') + '><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></div>' +
       '<div class="ad-chips">' + [['active', 'Active', n('Active')], ['pending', 'Menunggu', n('Pending')], ['stop', 'Berhenti', n('Stop')]].map(function (c) {
