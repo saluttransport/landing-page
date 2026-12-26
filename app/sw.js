@@ -1,6 +1,6 @@
 // Salut Transport (/app/) service worker: keeps the app screens on the phone so it opens with a weak signal.
 // Only the app files are cached. /api/ (pupil and billing data) is never cached here; the app keeps its own copy.
-var CACHE = 'salut-app-v4';
+var CACHE = 'salut-app-v5';
 var FILES = ['/app/', '/app/shell.js', '/driver/app.js', '/driver/staff.css', '/app/manifest.webmanifest', '/app/icon-192.png', '/assets/logo-128.png'];
 // The billing screens (/admin/) are kept only on a phone that opened them, so a driver's phone never downloads them.
 var LATER = ['/admin/app.js', '/admin/admin.css'];
