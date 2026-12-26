@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.1.1';
+  var VERSION = '2.2.0';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -118,9 +118,13 @@
       var my = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16); state.at = my; localStorage.setItem(KEY.at, my);
     });
   }
-  function load(quiet) {
+  function load(quiet, fresh) {
     if (state.busy) return Promise.resolve(); state.busy = true; refreshing(true);
-    var job = api('adm_boot', { month: state.month }).then(function (r) {
+    var again = false;
+    // The server keeps a copy rebuilt every 5 minutes (opens in a second or two). If that copy is over a minute old,
+    // it is shown at once and a fresh one is asked for straight after (owner 26 Dec 2026: "masuk-masuk dah updated").
+    var job = api('adm_boot', { month: state.month, fresh: !!fresh }).then(function (r) {
+      if (r.ok && r.cached && r.age > 60) again = true;
       // A slow sheet can make the single call pass the 15-second limit (UPSTREAM, seen live 26 Dec 2026): then the four
       // smaller calls are tried, so the screen never stays on the saved copy.
       if (r.error === 'UNKNOWN_ACTION' || r.error === 'BAD_REQUEST' || r.error === 'UPSTREAM') return loadOld(quiet);
@@ -132,7 +136,7 @@
       state.busy = false; refreshing(false); var a = document.activeElement;
       if (quiet && (state.page || document.querySelector('[data-sheet]') || (a && (a.hasAttribute('data-q') || a.hasAttribute('data-sq'))))) return;   // never redraw under the owner's fingers
       render();
-    }, function () { state.busy = false; refreshing(false); });
+    }, function () { state.busy = false; refreshing(false); }).then(function () { if (again) return load(true, true); });
   }
   // "Mengemas kini…" in the page title while new data is on its way, then the time it came.
   function refreshing(on) { var e = app.querySelector('[data-fresh]'); if (e) e.textContent = on ? 'Mengemas kini…' : freshText(); }
@@ -194,6 +198,25 @@
     if (state.token && !document.querySelector('[data-lock]')) load(true);
   });
   setInterval(function () { if (state.token && document.visibilityState === 'visible' && !document.querySelector('[data-sheet]')) load(true); }, 60000);
+  // Pull down to refresh (owner 26 Dec 2026) on the main tabs: pull past the mark at the top of the page and let go.
+  (function () {
+    var pill = document.createElement('div'); pill.className = 'ad-ptr'; pill.setAttribute('aria-live', 'polite'); document.body.appendChild(pill);
+    var y0 = -1, pull = 0, MARK = 70;
+    var topLevel = function () { return state.token && !state.page && !state.fam && !state.stu && !document.querySelector('[data-sheet]') && !document.querySelector('[data-lock]'); };
+    var show = function (txt, h) { pill.textContent = txt; pill.style.opacity = h > 8 ? '1' : '0'; pill.style.transform = 'translate(-50%,' + Math.min(h, MARK + 20) + 'px)'; };
+    app.addEventListener('touchstart', function (e) { y0 = app.scrollTop <= 0 && topLevel() && e.touches.length === 1 ? e.touches[0].clientY : -1; pull = 0; }, { passive: true });
+    app.addEventListener('touchmove', function (e) {
+      if (y0 < 0) return; pull = (e.touches[0].clientY - y0) * 0.5;
+      if (pull <= 0 || app.scrollTop > 0) { show('', 0); return; }
+      if (e.cancelable) e.preventDefault();
+      show(pull > MARK ? 'Lepaskan untuk kemas kini' : 'Tarik ke bawah untuk kemas kini', pull);
+    }, { passive: false });
+    app.addEventListener('touchend', function () {
+      if (y0 < 0) return; y0 = -1;
+      if (pull > MARK) { show('Mengemas kini…', MARK); load(false, true).then(function () { show('', 0); }); } else show('', 0);
+      pull = 0;
+    });
+  })();
 
   // ---------- frame ----------
   function header() {

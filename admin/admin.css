@@ -67,3 +67,8 @@ button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .ad-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .ad-select { font-size: 16px; padding: 14px 10px; min-width: 0; appearance: auto; }
 .ad-reject { display: block; margin: 8px auto 0; color: var(--no); }
+
+/* Pull down to refresh (26 Dec 2026) */
+.ad-ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 56px); transform: translate(-50%, 0); opacity: 0; z-index: 30; pointer-events: none;
+  background: var(--card, #1b2a35); color: var(--text, #fff); border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 700;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25); transition: opacity .15s ease; white-space: nowrap; }
