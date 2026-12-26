@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.2.0';
+  var VERSION = '2.2.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -200,20 +200,28 @@
   setInterval(function () { if (state.token && document.visibilityState === 'visible' && !document.querySelector('[data-sheet]')) load(true); }, 60000);
   // Pull down to refresh (owner 26 Dec 2026) on the main tabs: pull past the mark at the top of the page and let go.
   (function () {
-    var pill = document.createElement('div'); pill.className = 'ad-ptr'; pill.setAttribute('aria-live', 'polite'); document.body.appendChild(pill);
+    var pill = document.createElement('div'); pill.className = 'ad-ptr'; pill.setAttribute('aria-hidden', 'true');
+    pill.innerHTML = '<svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="12" class="ad-ptr-bg"/><circle cx="16" cy="16" r="12" class="ad-ptr-arc" transform="rotate(-90 16 16)"/></svg>';
+    document.body.appendChild(pill);
+    var arc = pill.querySelector('.ad-ptr-arc'), C = 75.4;
     var y0 = -1, pull = 0, MARK = 70;
     var topLevel = function () { return state.token && !state.page && !state.fam && !state.stu && !document.querySelector('[data-sheet]') && !document.querySelector('[data-lock]'); };
-    var show = function (txt, h) { pill.textContent = txt; pill.style.opacity = h > 8 ? '1' : '0'; pill.style.transform = 'translate(-50%,' + Math.min(h, MARK + 20) + 'px)'; };
+    // Style B (owner 26 Dec 2026): a yellow ring fills as you pull and spins while it refreshes; no words, no time.
+    var show = function (h, spin) {
+      pill.style.opacity = h > 8 ? '1' : '0'; pill.style.transform = 'translate(-50%,' + Math.min(h, MARK + 20) + 'px)';
+      arc.style.strokeDashoffset = spin ? C * 0.3 : C * (1 - Math.min(1, h / MARK));
+      pill.classList.toggle('spin', !!spin);
+    };
     app.addEventListener('touchstart', function (e) { y0 = app.scrollTop <= 0 && topLevel() && e.touches.length === 1 ? e.touches[0].clientY : -1; pull = 0; }, { passive: true });
     app.addEventListener('touchmove', function (e) {
       if (y0 < 0) return; pull = (e.touches[0].clientY - y0) * 0.5;
-      if (pull <= 0 || app.scrollTop > 0) { show('', 0); return; }
+      if (pull <= 0 || app.scrollTop > 0) { show(0); return; }
       if (e.cancelable) e.preventDefault();
-      show(pull > MARK ? 'Lepaskan untuk kemas kini' : 'Tarik ke bawah untuk kemas kini', pull);
+      show(pull);
     }, { passive: false });
     app.addEventListener('touchend', function () {
       if (y0 < 0) return; y0 = -1;
-      if (pull > MARK) { show('Mengemas kini…', MARK); load(false, true).then(function () { show('', 0); }); } else show('', 0);
+      if (pull > MARK) { show(MARK, true); var done = function () { show(0); }; load(false, true).then(done, done); } else show(0);
       pull = 0;
     });
   })();
