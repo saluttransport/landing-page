@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.0.1';
+  var VERSION = '2.0.2';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -114,12 +114,16 @@
       if (!r.ok) return quiet || failed(r);
       chimeIfPaid(r); state.sum = r; state.month = r.month; saveJson(KEY.sum, r);
     }), api('adm_messages').then(function (r) { if (r.ok) state.msgs = r; }), api('adm_status').then(function (r) { if (r.ok) state.st = r; }), loadStudents(true)];
-    return Promise.all(jobs);
+    return Promise.all(jobs).then(function () {
+      var my = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16); state.at = my; localStorage.setItem(KEY.at, my);
+    });
   }
   function load(quiet) {
     if (state.busy) return Promise.resolve(); state.busy = true; refreshing(true);
     var job = api('adm_boot', { month: state.month }).then(function (r) {
-      if (r.error === 'UNKNOWN_ACTION' || r.error === 'BAD_REQUEST') return loadOld(quiet);
+      // A slow sheet can make the single call pass the 15-second limit (UPSTREAM, seen live 26 Dec 2026): then the four
+      // smaller calls are tried, so the screen never stays on the saved copy.
+      if (r.error === 'UNKNOWN_ACTION' || r.error === 'BAD_REQUEST' || r.error === 'UPSTREAM') return loadOld(quiet);
       if (!r.ok) return quiet || failed(r);
       keep(r);
     });
