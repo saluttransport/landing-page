@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.0.0';
+  var VERSION = '2.0.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -520,7 +520,10 @@
     var show = function (m) { btns.forEach(function (b) { b.disabled = false; }); btns[1].textContent = yes; err.textContent = m; err.hidden = false; };
     var done = function () { closeSheet(); toast({ approve: 'Pendaftaran diluluskan', reject: 'Pendaftaran ditolak' }[kind] || 'Perubahan disimpan'); render(); };
     api('adm_edit', { id: s.id, kind: kind, set: set, sig: s.sig }).then(function (r) {
-      if (r.ok) { Object.assign(s, r.now); done(); loadStudents(true); setTimeout(function () { load(true); }, 1500); return; }
+      // The list may have been refreshed while the form was open, so update the copy on screen too, and draw again once
+      // the fresh list is in (owner test 26 Dec 2026: the saved time showed only after reopening the pupil).
+      if (r.ok) { Object.assign(s, r.now); var cur = stuOf(s.id); if (cur && cur !== s) Object.assign(cur, r.now); done();
+        loadStudents(true).then(function () { if (!document.querySelector('[data-sheet]')) render(); }); setTimeout(function () { load(true); }, 1500); return; }
       if (r.error === 'AUTH' || r.error === 'NOT_BILL_ADMIN') { closeSheet(); return failed(r); }
       if (r.error === 'CHANGED') return loadStudents(true).then(function () { closeSheet(); toast(ERR.CHANGED); render(); });
       // No answer does not mean it was not saved: look before trying again.
