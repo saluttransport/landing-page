@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.3.0';
+  var VERSION = '2.3.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -533,7 +533,8 @@
       } else {
         h += '<div class="sf-section">' + (title || 'Yuran, van dan status') + '</div><div class="sf-group card">' + line(r, 'Yuran sebulan', money(r.fee), can && 'fee') +
           line(r, 'Pergi' + (r.from ? ' (' + r.from + ')' : ''), legWords(r.vp, r.mp), can && 'van') + line(r, 'Balik' + (r.to ? ' (' + r.to + ')' : ''), legWords(r.vb, r.mb), can && 'van') +
-          line(r, 'Status', { Active: 'Active', Stop: 'Berhenti' }[r.status] || r.status, can && 'status') + (r.start ? line(r, 'Tarikh mula', niceDay(r.start)) : '') + line(r, 'ID pelajar', r.id) + '</div>' +
+          line(r, 'Status', { Active: 'Active', Stop: 'Berhenti' }[r.status] || r.status, can && 'status') + (r.start ? line(r, 'Tarikh mula', niceDay(r.start)) : '') +
+          (r.special ? line(r, 'Jadual khas', r.special + (r.specialBad ? ' (ada bahagian yang tak dapat dibaca: semak format)' : '')) : '') + line(r, 'ID pelajar', r.id) + '</div>' +
           (can ? '' : '<div class="sf-muted" style="margin:10px 4px">Pelajar dengan status ini diubah dalam sheet.</div>');
       }
     });
