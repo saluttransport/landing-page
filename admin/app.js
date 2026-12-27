@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.3.1';
+  var VERSION = '2.4.0';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -427,6 +427,7 @@
     // Tahap 3 (owner 26 Dec 2026): rebuild or cancel this month's unpaid bill from the app.
     if (b && b.inv && b.status !== 'paid') h += '<div class="sf-section">Bil ' + esc(monthName(b.month)) + '</div><div class="sf-group card">' +
       '<button class="sf-item tall press" data-billfix="betulkan"><span class="k"><span class="sf-name">Betulkan bil</span><span class="sf-small" style="white-space:normal">Kira semula ikut anak dan yuran sekarang, pautan baru, invois baru</span></span><span class="chev">' + I.chev + '</span></button>' +
+      '<button class="sf-item tall press" data-billpaid><span class="k"><span class="sf-name">Tanda dah bayar (tunai / bank)</span><span class="sf-small" style="white-space:normal">Parent bayar terus: bil ditanda dibayar dan pautan Billplz dipadam</span></span><span class="chev">' + I.chev + '</span></button>' +
       '<button class="sf-item tall press" data-billfix="batal"><span class="k"><span class="sf-name" style="color:var(--no)">Batal bil</span><span class="sf-small" style="white-space:normal">Semua anak berhenti: pautan dipadam, tiada peringatan</span></span><span class="chev">' + I.chev + '</span></button></div>';
     // Bil susulan (owner 26 Dec 2026): no bill this month yet (registered or made Active after the 25th run).
     if (!d.bills.some(function (x) { return x.inv; })) h += '<div class="sf-section">Bil bulan ini</div><div class="sf-group card">' +
@@ -731,6 +732,23 @@
           closeSheet(); toast(x.ok ? (x.same ? 'Bil dah betul' : 'Bil diganti ' + rm(x.newAmount) + (x.invoiceSent ? ', invois dihantar' : ', invois GAGAL dihantar')) : billMsg(x)); after(); }); }, 'main']]);
     });
   }
+  // Tanda dibayar (owner 27 Dec 2026): cash or bank transfer straight to Salut.
+  function billPaid() {
+    var d = state.famData, b = d && d.bills.filter(function (x) { return x.inv && x.status !== 'paid'; })[0]; if (!b) return;
+    var method = 'tunai', after = function () { openFamily(state.fam); load(true); };
+    var body = function () { return '<div class="sf-muted" style="margin:0 0 8px">' + esc(d.parent) + ' · ' + esc(monthName(b.month)) + ' · ' + rm(b.amount) + '</div>' +
+      '<div class="ad-chips" style="margin:0 0 10px">' + [['tunai', 'Tunai'], ['bank', 'Pindahan bank']].map(function (m) { return '<button class="ad-chip' + (method === m[0] ? ' on' : '') + '" data-pm="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>' +
+      '<label class="sf-item" style="gap:10px"><input type="checkbox" data-resit> <span class="k"><span class="sf-name" style="white-space:normal">Hantar resit WhatsApp ke parent</span><span class="sf-small" style="white-space:normal">Guna templat resit yang sama macam bayaran Billplz</span></span></label>' +
+      '<div class="sf-muted" style="margin:10px 4px 0">Bil ditanda dibayar sepenuhnya, pautan Billplz dipadam supaya parent tak bayar dua kali, dan tiada peringatan lagi.</div>'; };
+    var open = function () {
+      sheet('Tanda dah bayar?', body(), [['Kembali', closeSheet, 'sec'], ['Tanda dibayar ' + rm(b.amount), function () {
+        var resit = document.querySelector('[data-resit]') && document.querySelector('[data-resit]').checked;
+        busy('Menanda…'); billRun(b.inv, method + (resit ? '+resit' : '')).then(function (r) {
+          closeSheet(); toast(r.ok ? 'Ditanda dibayar (' + (r.method === 'BANK' ? 'bank' : 'tunai') + ')' + (resit ? (r.receiptSent ? ', resit dihantar' : ', resit GAGAL dihantar') : '') : billMsg(r)); after(); }); }, 'main']]);
+      document.querySelectorAll('[data-pm]').forEach(function (x) { x.onclick = function () { method = x.dataset.pm; document.querySelectorAll('[data-pm]').forEach(function (y) { y.classList.toggle('on', y === x); }); }; });
+    };
+    open();
+  }
   function billNew() {
     var d = state.famData, cid = state.fam; if (!d || !cid) return;
     var after = function () { openFamily(cid); load(true); };
@@ -789,6 +807,7 @@
     var an = app.querySelector('[data-addnote]'); if (an) an.onclick = function () { noteSheet(state.fam); };
     app.querySelectorAll('[data-billfix]').forEach(function (x) { x.onclick = function () { billFix(x.dataset.billfix); }; });
     app.querySelectorAll('[data-billnew]').forEach(function (x) { x.onclick = billNew; });
+    app.querySelectorAll('[data-billpaid]').forEach(function (x) { x.onclick = billPaid; });
     var cp = app.querySelector('[data-copy]'); if (cp) cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(cp.dataset.copy) : Promise.reject()).then(function () { toast('Pautan disalin'); }, function () { prompt('Salin pautan:', cp.dataset.copy); }); };
     var st = app.querySelector('[data-settings]'); if (st) st.onclick = function () { scrolls.push(app.scrollTop); state.page = 'settings'; render('push'); app.scrollTop = 0; };
     var pn = app.querySelector('[data-pin]'); if (pn) pn.onclick = changePin;
@@ -843,6 +862,7 @@
     } else if (action === 'adm_bill_start') { demoApi.billAct = data.action; res = { ok: true, key: 'demo-key-0000000000' };
     } else if (action === 'adm_bill_run') {
       res = { ok: true, key: 'demo-key-0000000000', result: demoApi.billAct === 'susulan_semak' ? { ok: true, action: 'susulan_semak', parent: 'Keluarga Contoh', year: 2027, month: 2, newAmount: 150, newKids: 'Umar Bin Contoh\nAli Bin Contoh' }
+        : /^(tunai|bank)/.test(demoApi.billAct) ? { ok: true, action: demoApi.billAct, method: demoApi.billAct.indexOf('bank') === 0 ? 'BANK' : 'TUNAI', amount: 150, receiptSent: /resit/.test(demoApi.billAct) }
         : demoApi.billAct === 'susulan' ? { ok: true, action: 'susulan', invoice: 'INV-202702-0099', newAmount: 150, invoiceSent: true }
         : demoApi.billAct === 'semak' ? { ok: true, action: 'semak', oldAmount: 150, newAmount: 75, oldKids: 'Adam Bin Contoh\nAlya Bin Contoh', newKids: 'Adam Bin Contoh', same: false }
         : { ok: true, action: demoApi.billAct, newAmount: 75, invoiceSent: true } };
