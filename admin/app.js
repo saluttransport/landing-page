@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.4.0';
+  var VERSION = '2.4.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -427,6 +427,7 @@
     // Tahap 3 (owner 26 Dec 2026): rebuild or cancel this month's unpaid bill from the app.
     if (b && b.inv && b.status !== 'paid') h += '<div class="sf-section">Bil ' + esc(monthName(b.month)) + '</div><div class="sf-group card">' +
       '<button class="sf-item tall press" data-billfix="betulkan"><span class="k"><span class="sf-name">Betulkan bil</span><span class="sf-small" style="white-space:normal">Kira semula ikut anak dan yuran sekarang, pautan baru, invois baru</span></span><span class="chev">' + I.chev + '</span></button>' +
+      (b.url && b.status !== 'hold' ? '<button class="sf-item tall press" data-billresend><span class="k"><span class="sf-name">Hantar semula invois</span><span class="sf-small" style="white-space:normal">Bil dan pautan sama, invois WhatsApp dihantar sekali lagi ke parent</span></span><span class="chev">' + I.chev + '</span></button>' : '') +
       '<button class="sf-item tall press" data-billpaid><span class="k"><span class="sf-name">Tanda dah bayar (tunai / bank)</span><span class="sf-small" style="white-space:normal">Parent bayar terus: bil ditanda dibayar dan pautan Billplz dipadam</span></span><span class="chev">' + I.chev + '</span></button>' +
       '<button class="sf-item tall press" data-billfix="batal"><span class="k"><span class="sf-name" style="color:var(--no)">Batal bil</span><span class="sf-small" style="white-space:normal">Semua anak berhenti: pautan dipadam, tiada peringatan</span></span><span class="chev">' + I.chev + '</span></button></div>';
     // Bil susulan (owner 26 Dec 2026): no bill this month yet (registered or made Active after the 25th run).
@@ -749,6 +750,15 @@
     };
     open();
   }
+  // Hantar semula invois (owner 28 Dec 2026): same bill and link, the WhatsApp invoice goes out again.
+  function billResend() {
+    var d = state.famData, b = d && d.bills.filter(function (x) { return x.inv && x.status !== 'paid'; })[0]; if (!b) return;
+    var to = (d.phones || []).map(function (p) { return esc(p.label) + ' …' + esc(String(p.phone).slice(-4)); }).join(', ');
+    sheet('Hantar semula invois?', '<div class="sf-muted" style="margin:0 0 8px">' + esc(d.parent) + ' · ' + esc(monthName(b.month)) + ' · ' + rm(b.amount) + '</div>' +
+      '<div class="sf-muted" style="margin:0 0 4px">Invois WhatsApp dengan pautan bayaran yang sama dihantar ke ' + (to || 'nombor parent') + '. Bil tak berubah.</div>',
+      [['Kembali', closeSheet, 'sec'], ['Hantar invois', function () { busy('Menghantar…'); billRun(b.inv, 'resend').then(function (r) {
+        closeSheet(); toast(r.ok ? 'Invois dihantar ke ' + r.sent + (r.of > 1 ? ' daripada ' + r.of : '') + ' nombor' : billMsg(r)); openFamily(state.fam); }); }, 'main']]);
+  }
   function billNew() {
     var d = state.famData, cid = state.fam; if (!d || !cid) return;
     var after = function () { openFamily(cid); load(true); };
@@ -808,6 +818,7 @@
     app.querySelectorAll('[data-billfix]').forEach(function (x) { x.onclick = function () { billFix(x.dataset.billfix); }; });
     app.querySelectorAll('[data-billnew]').forEach(function (x) { x.onclick = billNew; });
     app.querySelectorAll('[data-billpaid]').forEach(function (x) { x.onclick = billPaid; });
+    app.querySelectorAll('[data-billresend]').forEach(function (x) { x.onclick = billResend; });
     var cp = app.querySelector('[data-copy]'); if (cp) cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(cp.dataset.copy) : Promise.reject()).then(function () { toast('Pautan disalin'); }, function () { prompt('Salin pautan:', cp.dataset.copy); }); };
     var st = app.querySelector('[data-settings]'); if (st) st.onclick = function () { scrolls.push(app.scrollTop); state.page = 'settings'; render('push'); app.scrollTop = 0; };
     var pn = app.querySelector('[data-pin]'); if (pn) pn.onclick = changePin;
@@ -862,6 +873,7 @@
     } else if (action === 'adm_bill_start') { demoApi.billAct = data.action; res = { ok: true, key: 'demo-key-0000000000' };
     } else if (action === 'adm_bill_run') {
       res = { ok: true, key: 'demo-key-0000000000', result: demoApi.billAct === 'susulan_semak' ? { ok: true, action: 'susulan_semak', parent: 'Keluarga Contoh', year: 2027, month: 2, newAmount: 150, newKids: 'Umar Bin Contoh\nAli Bin Contoh' }
+        : demoApi.billAct === 'resend' ? { ok: true, action: 'resend', sent: 2, of: 2 }
         : /^(tunai|bank)/.test(demoApi.billAct) ? { ok: true, action: demoApi.billAct, method: demoApi.billAct.indexOf('bank') === 0 ? 'BANK' : 'TUNAI', amount: 150, receiptSent: /resit/.test(demoApi.billAct) }
         : demoApi.billAct === 'susulan' ? { ok: true, action: 'susulan', invoice: 'INV-202702-0099', newAmount: 150, invoiceSent: true }
         : demoApi.billAct === 'semak' ? { ok: true, action: 'semak', oldAmount: 150, newAmount: 75, oldKids: 'Adam Bin Contoh\nAlya Bin Contoh', newKids: 'Adam Bin Contoh', same: false }
