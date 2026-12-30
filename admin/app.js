@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.4.1';
+  var VERSION = '2.4.2';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -608,8 +608,8 @@
   }
   function save(kind, s, set, yes) {
     var btns = document.querySelectorAll('[data-sheet] [data-b]'), err = document.querySelector('[data-eerr]');
-    btns.forEach(function (b) { b.disabled = true; }); btns[1].textContent = 'Menyimpan…'; err.hidden = true;
-    var show = function (m) { btns.forEach(function (b) { b.disabled = false; }); btns[1].textContent = yes; err.textContent = m; err.hidden = false; };
+    btns.forEach(function (b) { b.disabled = true; }); btns[1].textContent = 'Menyimpan…'; err.hidden = true; loadOn({ approve: 'Meluluskan…', reject: 'Menolak…' }[kind] || 'Menyimpan…');
+    var show = function (m) { loadOff(); btns.forEach(function (b) { b.disabled = false; }); btns[1].textContent = yes; err.textContent = m; err.hidden = false; };
     var done = function () { closeSheet(); toast({ approve: 'Pendaftaran diluluskan', reject: 'Pendaftaran ditolak' }[kind] || 'Perubahan disimpan'); render(); };
     api('adm_edit', { id: s.id, kind: kind, set: set, sig: s.sig }).then(function (r) {
       // The list may have been refreshed while the form was open, so update the copy on screen too, and draw again once
@@ -690,7 +690,7 @@
     document.body.appendChild(el); el.addEventListener('click', function (e) { if (e.target === el) closeSheet(); });
     el.querySelectorAll('[data-b]').forEach(function (b) { b.onclick = function () { buttons[+b.dataset.b][1](); }; });
   }
-  function closeSheet() { var el = document.querySelector('[data-sheet]'); if (el) el.remove(); }
+  function closeSheet() { loadOff(); var el = document.querySelector('[data-sheet]'); if (el) el.remove(); }
   // ---------- betulkan / batal bil (Tahap 3) ----------
   function billRun(inv, action, cid) {
     return api('adm_bill_start', cid ? { cid: cid, action: action } : { invoice: inv, action: action }).then(function (s) {
@@ -773,7 +773,17 @@
           closeSheet(); toast(x.ok ? 'Bil ' + (x.invoice || '') + ' ' + rm(x.newAmount) + (x.invoiceSent ? ', invois dihantar' : ', invois GAGAL dihantar') : billMsg(x)); after(); }); }, 'main']]);
     });
   }
-  function busy(t) { var bs = document.querySelectorAll('[data-sheet] [data-b]'); bs.forEach(function (x) { x.disabled = true; }); if (bs.length) bs[bs.length - 1].textContent = t; }
+  function busy(t) { var bs = document.querySelectorAll('[data-sheet] [data-b]'); bs.forEach(function (x) { x.disabled = true; }); if (bs.length) bs[bs.length - 1].textContent = t; loadOn(t); }
+  // Full-screen loading (owner 31 Dec 2026): while an approval, a save or a bill action runs, the page behind fades and a
+  // ring spins in the middle, so it is clear the app is working. Taken away when the sheet closes or an error shows.
+  function loadOn(t) {
+    var el = document.querySelector('[data-load]');
+    if (!el) { el = document.createElement('div'); el.className = 'ad-load'; el.setAttribute('data-load', ''); el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<div class="ad-load-box"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ad-load-bg" cx="24" cy="24" r="20"/><circle class="ad-load-arc" cx="24" cy="24" r="20"/></svg><div class="ad-load-t"></div></div>';
+      document.body.appendChild(el); void el.offsetWidth; }
+    el.querySelector('.ad-load-t').textContent = t || 'Sebentar…'; el.classList.add('on');
+  }
+  function loadOff() { var el = document.querySelector('[data-load]'); if (!el) return; el.classList.remove('on'); setTimeout(function () { if (!el.classList.contains('on')) el.remove(); }, 250); }
   function noteSheet(cid, text, src) {
     sheet('Nota keluarga', '<div class="sf-muted" style="margin:0 0 8px">Untuk rujukan awak sahaja. Nota tak ubah bil atau peringatan.</div><textarea class="sf-input" data-notetext rows="4" maxlength="500" style="font-size:16px">' + esc(text || '') + '</textarea>',
       [['Batal', closeSheet, 'sec'], ['Simpan', function () {
