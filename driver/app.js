@@ -8,7 +8,7 @@
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /driver/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Driver';
-  var VERSION = '2.9.1';
+  var VERSION = '2.9.2';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -578,6 +578,9 @@
     if (!d || d.date !== date) return '<div class="sf-names" data-names><div class="sf-muted">' + (loadStudents.failed ? 'Nama tidak dapat dimuat. Semak internet, kemudian cuba lagi.' : 'Memuat nama pelajar…') + '</div></div>';
     var rows = [];
     d.students.forEach(function (x) { x.legs.forEach(function (l) { if (l.van === van && l.key === t.key) rows.push({ x: x, l: l }); }); });
+    // Same order as the driver's list (URUTAN), owner 30 Dec 2026; pupils not in it stay A-Z at the end.
+    var ord = {}; (t.order || []).forEach(function (id, i) { ord[id] = i; });
+    rows.sort(function (a, b) { var ia = ord[a.x.id], ib = ord[b.x.id]; if (ia === undefined && ib === undefined) return 0; if (ia === undefined) return 1; if (ib === undefined) return -1; return ia - ib; });
     return '<div class="sf-names" data-names>' + (rows.length ? rows.map(function (r) { var st = legText(r.l);
       return '<div class="nm"><div class="k"><div class="sf-name">' + esc(r.x.name) + '</div><div class="sf-small">' + esc([r.x.kelas, r.x.school].filter(Boolean).join(' · ')) + '</div>' +
         '<div class="sf-small">' + esc(r.l.from) + ' → ' + esc(r.l.to) + (r.x.area ? ' · ' + esc(r.x.area) : '') + '</div>' + (r.l.notis && !r.l.status ? '<div class="sf-notis">' + I.note + 'Parent maklum: tak naik' + (r.l.notis.reason ? ' · ' + esc(r.l.notis.reason) : '') + '</div>' : '') + '</div><span class="sf-pill ' + st.cls + '">' + esc(st.st) + '</span></div>'; }).join('')
