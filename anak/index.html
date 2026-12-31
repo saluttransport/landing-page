@@ -52,6 +52,7 @@
     .an-btns { display: flex; gap: 8px; margin-top: 10px; }
     .an-btns a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border-radius: 14px; background: var(--bg); color: var(--ink); text-decoration: none; font-weight: 700; font-size: 15px; }
     .an-btns a svg { color: #16a34a; } .an-btns a + a svg { color: var(--blue); }
+    svg.ic.wa { width: 22px; height: 22px; stroke: none; }
     .an-sep { border-top: 1px solid var(--line); margin-top: 16px; }
     .an-kid .an-note { margin: 12px 0 0; }
     /* Tap a van photo for a big view (owner 31 Dec 2026). */
@@ -81,7 +82,7 @@
     var ADMIN = '60123539977', KEY = 'salut-anak';
     var main = document.querySelector('[data-main]');
     function ic(p) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; }
-    var I = { chat: ic('<path d="M4 5h16v11H8l-4 4z"/>'), phone: ic('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>') };
+    var I = { chat: '<svg class="ic wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" stroke="none" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.8 14.04c-.24.69-1.42 1.32-1.96 1.37-.5.05-1.13.07-1.82-.11a16.6 16.6 0 0 1-1.65-.61c-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.02-2.42c.27-.29.58-.36.78-.36l.56.01c.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.37-.43.5-.14.14-.29.3-.13.59.17.29.74 1.22 1.59 1.97 1.09.97 2.01 1.27 2.3 1.42.29.14.46.12.63-.07.17-.19.72-.84.92-1.13.19-.29.38-.24.65-.14.27.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.69-.17 1.39z"/></svg>', phone: ic('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>') };
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function niceTime(t) { var m = /^(\d+):(\d+) (am|pm)$/.exec(t || ''); if (!m) return t || ''; var mins = +m[1] % 12 * 60 + +m[2] + (m[3] === 'pm' ? 720 : 0);
       return m[1] + ':' + m[2] + ' ' + (mins < 720 ? 'pagi' : mins < 780 ? 'tengah hari' : mins < 1140 ? 'petang' : 'malam'); }
@@ -124,7 +125,7 @@
           legs.push(tag + part + (r.special ? '<div class="an-note">Jadual khas: ' + esc(r.special) + '</div>' : ''));
         });
         h += '<div class="card an-kid"><div class="an-kname">' + esc(firstName(k.name)) + '</div><div class="sf-small">' +
-          esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + (k.start ? ' · Mula ' + esc(niceDay(k.start)) : '') + '</div>' + legs.join('<div class="an-sep"></div>') + '</div>';
+          esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + '</div>' + legs.join('<div class="an-sep"></div>') + '</div>';
       });
       h += '<div class="card an-kid"><div class="an-kname" style="font-size:16px">Yuran, pertukaran atau aduan</div><div class="sf-small">Hubungi admin Salut Transport</div>' + btns(d.admin || ADMIN) + '</div>' +
         '<div class="an-foot">Maklumat dikemas kini terus daripada sistem Salut Transport.<br>Pautan ini khas untuk keluarga anda. Jangan kongsi dengan orang yang tidak dikenali.</div>';
