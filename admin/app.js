@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.7.3';
+  var VERSION = '2.7.4';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed', fams: 'salutAdmin.fams' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -164,8 +164,11 @@
   function openFamily(cid) {
     var same = state.fam === cid && state.famData;
     if (!same) { scrolls.push(app.scrollTop); state.fam = cid; state.famData = famCache[cid] ? famCache[cid].d : null; render('push'); app.scrollTop = 0; }
-    api('adm_family', { cid: cid }).then(function (r) {
+    // The server keeps every family page ready (rebuilt every 5 minutes); a copy over a minute old, or a refresh after an
+    // action on this family, is asked for again fresh.
+    api('adm_family', { cid: cid, fresh: !!same }).then(function (r) {
       if (r.ok) famKeep(cid, r);
+      if (r.ok && r.cached && r.age > 60 && state.fam === cid) setTimeout(function () { if (state.fam === cid) openFamily(cid); }, 0);
       if (state.fam !== cid) return;
       if (!r.ok) { if (!state.famData) { failed(r); state.fam = null; render(); } return; }
       state.famData = r; if (state.stu || document.querySelector('[data-sheet]')) return;
