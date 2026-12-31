@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#102b3c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Van Anak">
+  <title>Van anak · Salut Transport</title>
+  <link rel="icon" href="/assets/logo-128.png">
+  <link rel="apple-touch-icon" href="/assets/logo-128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Same look as the Salut Transport app (owner 31 Dec 2026: keep it consistent): the app's own style sheet. -->
+  <link rel="stylesheet" href="/driver/staff.css">
+  <style>
+    /* Only what this page adds; everything else comes from the app (staff.css). Rules copied from admin.css. */
+    /* staff.css pins the app shell (only #app scrolls); this page scrolls as a normal page. */
+    html, body { height: auto; overflow: visible; }
+    body { display: block; min-height: 100%; }
+    .sf-top { position: sticky; top: 0; }
+    html { background: var(--navy); }
+    body { background: var(--bg); }
+    .sf-item.tall { align-items: center; padding: 12px 14px; }
+    .sf-item.tall .k { display: flex; flex-direction: column; gap: 2px; }
+    .sf-item .sf-name, .sf-item .sf-small { overflow-wrap: anywhere; white-space: normal; }
+    .ad-person { display: grid; grid-template-columns: minmax(64px, auto) 1fr 1fr; align-items: center; gap: 8px; font-size: 14px; padding: 12px 14px; }
+    .ad-person + .ad-person, .sf-item + .ad-person, .ad-person + .sf-item { border-top: 1px solid var(--line); }
+    .ad-person b { font-weight: 700; line-height: 1.2; }
+    .ad-person a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 14px; background: var(--bg); color: var(--ink); text-decoration: none; font-weight: 700; }
+    .ad-person a svg { color: #16a34a; } .ad-person a + a svg { color: var(--blue); }
+    .an-leg { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; font-weight: 800; font-size: 12px; }
+    .an-leg.p { background: var(--amber-soft); color: #8a5a00; } .an-leg.b { background: rgba(15, 139, 141, .14); color: var(--teal); }
+    .an-time { font-family: Poppins, "Open Sans", Arial, sans-serif; font-weight: 700; font-size: 17px; }
+    .an-van { width: 84px; height: 58px; border-radius: 12px; object-fit: cover; flex: none; background: var(--chip); }
+    .an-ph { width: 84px; height: 58px; border-radius: 12px; flex: none; display: grid; place-items: center; background: var(--chip); font-size: 26px; }
+    .an-note { margin: 0 14px 12px; padding: 8px 10px; border-radius: 10px; background: var(--amber-soft); color: #8a5a00; font-size: 14px; font-weight: 600; }
+    /* Option A (owner 31 Dec 2026): one card per child, big time, van photo on the right, two buttons. */
+    .an-kid { padding: 16px; margin: 0 0 12px; }
+    .an-kname { font-family: Poppins, "Open Sans", Arial, sans-serif; font-weight: 700; font-size: 18px; }
+    .an-trip { display: flex; gap: 12px; align-items: center; margin-top: 14px; }
+    .an-trip .k { flex: 1; min-width: 0; }
+    .an-pill { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .4px; padding: 3px 9px; border-radius: 999px; }
+    .an-pill.p { background: var(--amber-soft); color: #8a5a00; } .an-pill.b { background: rgba(15, 139, 141, .14); color: var(--teal); }
+    .an-big { font-family: Poppins, "Open Sans", Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15; margin-top: 4px; }
+    .an-who { margin-top: 8px; font-size: 14px; color: var(--muted); }
+    .an-who b { color: var(--ink); }
+    .an-btns { display: flex; gap: 8px; margin-top: 10px; }
+    .an-btns a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border-radius: 14px; background: var(--bg); color: var(--ink); text-decoration: none; font-weight: 700; font-size: 15px; }
+    .an-btns a svg { color: #16a34a; } .an-btns a + a svg { color: var(--blue); }
+    .an-sep { border-top: 1px solid var(--line); margin-top: 16px; }
+    .an-kid .an-note { margin: 12px 0 0; }
+    /* Tap a van photo for a big view (owner 31 Dec 2026). */
+    .an-van { cursor: zoom-in; }
+    .an-zoom { position: fixed; inset: 0; z-index: 100; background: rgba(5, 12, 18, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity .2s ease; }
+    .an-zoom.on { opacity: 1; }
+    .an-zoom img { max-width: 100%; max-height: 70vh; border-radius: 16px; object-fit: contain; }
+    .an-zoom b { color: #fff; font-family: Poppins, "Open Sans", Arial, sans-serif; font-size: 20px; margin-top: 14px; }
+    .an-zoom span { color: #a3b2be; font-size: 14px; margin-top: 4px; }
+    .an-zoom button { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 22px; cursor: pointer; }
+    .sf-empty { padding: 26px 18px; text-align: center; }
+    .sf-empty b { display: block; font-size: 18px; margin-bottom: 4px; }
+    .an-foot { text-align: center; color: var(--faint); font-size: 12.5px; margin: 18px 8px 0; }
+    .an-skel { height: 140px; border-radius: var(--r-lg); background: var(--card); opacity: .6; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <header class="sf-top">
+    <div class="sf-bar">
+      <span class="sf-brandmark" aria-label="Salut Transport"><span class="sf-brand-icon"><img src="/assets/logo-128.png" alt="" width="38" height="38"></span><span class="sf-wordmark" aria-hidden="true"><b><span>S</span><span>A</span><span>L</span><span>U</span><span>T</span></b><small><span>T</span><span>R</span><span>A</span><span>N</span><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span></small></span></span>
+      <span class="sf-vanchip">🚌 Van anak</span>
+    </div>
+  </header>
+  <main class="sf-main no-tabs" data-main aria-live="polite"><div class="an-skel"></div><div class="an-skel"></div></main>
+  <script>
+  (function () {
+    var ADMIN = '60123539977', KEY = 'salut-anak';
+    var main = document.querySelector('[data-main]');
+    function ic(p) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; }
+    var I = { chat: ic('<path d="M4 5h16v11H8l-4 4z"/>'), phone: ic('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>') };
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function niceTime(t) { var m = /^(\d+):(\d+) (am|pm)$/.exec(t || ''); if (!m) return t || ''; var mins = +m[1] % 12 * 60 + +m[2] + (m[3] === 'pm' ? 720 : 0);
+      return m[1] + ':' + m[2] + ' ' + (mins < 720 ? 'pagi' : mins < 780 ? 'tengah hari' : mins < 1140 ? 'petang' : 'malam'); }
+    function niceDay(d) { var p = String(d || '').split('-'); return p.length === 3 ? +p[2] + ' ' + ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'][+p[1] - 1] + ' ' + p[0] : ''; }
+    function slug(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    function initials(name) { var w = String(name || '?').replace(/\b(bin|binti|bt|b|a\/l|a\/p)\b\.?/gi, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
+    var AV = ['#e9a21b', '#0f8b8d', '#2563eb', '#db2777', '#7c3aed', '#16a34a', '#ea580c', '#0891b2'];
+    function avColor(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AV[h % AV.length]; }
+    function firstName(n) { return String(n || '').split(/\s+(?:bin|binti|bt|bte)\s+/i)[0]; }
+    function person(label, phone, text) {
+      return '<div class="ad-person"><b>' + esc(label) + '</b><a class="press" href="https://wa.me/' + esc(phone) + (text ? '?text=' + encodeURIComponent(text) : '') + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a>' +
+        '<a class="press" href="tel:+' + esc(phone) + '">' + I.phone + 'Telefon</a></div>';
+    }
+    function btns(phone, text) {
+      return '<div class="an-btns"><a class="press" href="https://wa.me/' + esc(phone) + (text ? '?text=' + encodeURIComponent(text) : '') + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a>' +
+        '<a class="press" href="tel:+' + esc(phone) + '">' + I.phone + 'Telefon</a></div>';
+    }
+    function leg(kid, l, word) {
+      var place = l.place && !/^sekolah$/i.test(l.place) ? l.place : ''; if (/^rumah$/i.test(place)) place = 'rumah';
+      var where = word === 'Pergi' ? (place ? 'Dari ' + place : 'Ke sekolah') : (place ? 'Ke ' + place : 'Dari sekolah'), d = l.driver;
+      return '<div class="an-trip"><div class="k"><span class="an-pill ' + (word === 'Pergi' ? 'p' : 'b') + '">' + word.toUpperCase() + '</span>' +
+          '<div class="an-big">' + esc(niceTime(l.time)) + '</div><div class="sf-small">' + esc(where) + '</div></div>' +
+          '<img class="an-van" data-zoom="' + slug(l.van) + '" data-plate="' + esc(l.van) + '" data-driver="' + esc(d ? d.name : '') + '" src="/assets/van/' + slug(l.van) + '.webp" alt="Van ' + esc(l.van) + '" loading="lazy" onerror="this.outerHTML=\'<span class=an-ph>🚌</span>\'"></div>' +
+        '<div class="an-who"><b>' + esc(l.van) + '</b> · ' + (d ? 'Pemandu ' + esc(d.name) : 'Pemandu akan dimaklumkan') + '</div>' +
+        (d && d.phone ? btns(d.phone, 'Assalamualaikum, saya ibu/bapa ' + firstName(kid.name) + ' (Salut Transport).') : '');
+    }
+    function draw(d) {
+      // Two sessions of one child are two records with the same name: one card, every trip.
+      var by = {}, order = [];
+      (d.kids || []).forEach(function (k) { var key = String(k.name).trim().toLowerCase(); if (!by[key]) { by[key] = []; order.push(key); } by[key].push(k); });
+      // The top bar already says "Van anak" (owner 31 Dec 2026): the family name is the title.
+      var h = '<div class="sf-muted" style="margin:2px 2px 0">Maklumat van anak anda</div><h1 class="sf-large" style="font-size:24px;margin-bottom:14px">' + esc(d.family ? 'Keluarga ' + d.family : 'Salut Transport') + '</h1>';
+      if (!order.length) h += '<div class="card sf-empty"><b>Tiada anak aktif buat masa ini</b><span class="sf-muted">Jika ini tidak betul, hubungi admin di bawah.</span></div>';
+      order.forEach(function (key) {
+        var recs = by[key], k = recs[0], many = recs.length > 1, legs = [];
+        recs.forEach(function (r) {
+          var tag = many ? '<div class="sf-small" style="margin-top:14px;font-weight:700">' + esc([r.school, r.session ? 'Sesi ' + String(r.session).toLowerCase() : ''].filter(Boolean).join(' · ')) + '</div>' : '';
+          var part = (r.pergi ? leg(r, r.pergi, 'Pergi') : '') + (r.pergi && r.balik ? '<div class="an-sep"></div>' : '') + (r.balik ? leg(r, r.balik, 'Balik') : '');
+          if (!r.pergi && !r.balik) part = '<div class="sf-small" style="margin-top:12px">Van dan masa belum ditetapkan. Admin akan maklumkan.</div>';
+          legs.push(tag + part + (r.special ? '<div class="an-note">Jadual khas: ' + esc(r.special) + '</div>' : ''));
+        });
+        h += '<div class="card an-kid"><div class="an-kname">' + esc(firstName(k.name)) + '</div><div class="sf-small">' +
+          esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + (k.start ? ' · Mula ' + esc(niceDay(k.start)) : '') + '</div>' + legs.join('<div class="an-sep"></div>') + '</div>';
+      });
+      h += '<div class="card an-kid"><div class="an-kname" style="font-size:16px">Yuran, pertukaran atau aduan</div><div class="sf-small">Hubungi admin Salut Transport</div>' + btns(d.admin || ADMIN) + '</div>' +
+        '<div class="an-foot">Maklumat dikemas kini terus daripada sistem Salut Transport.<br>Pautan ini khas untuk keluarga anda. Jangan kongsi dengan orang yang tidak dikenali.</div>';
+      main.innerHTML = h;
+      main.querySelectorAll('[data-zoom]').forEach(function (im) { im.onclick = function () { zoom(im.dataset.zoom, im.dataset.plate, im.dataset.driver); }; });
+    }
+    function zoom(s, plate, driver) {
+      var el = document.createElement('div'); el.className = 'an-zoom'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Gambar van ' + plate);
+      el.innerHTML = '<button aria-label="Tutup">✕</button><img src="/assets/van/' + s + '-besar.webp" alt="Van ' + esc(plate) + '" onerror="this.src=\'/assets/van/' + s + '.webp\'"><b>🚌 ' + esc(plate) + '</b>' + (driver ? '<span>Pemandu ' + esc(driver) + '</span>' : '');
+      var close = function () { el.classList.remove('on'); setTimeout(function () { el.remove(); }, 200); document.removeEventListener('keydown', esc1); };
+      var esc1 = function (e) { if (e.key === 'Escape') close(); };
+      el.onclick = close; document.addEventListener('keydown', esc1);
+      document.body.appendChild(el); requestAnimationFrame(function () { el.classList.add('on'); });
+    }
+    function bad(msg) {
+      main.innerHTML = '<div class="card sf-empty" style="margin-top:8px"><b>' + esc(msg) + '</b><span class="sf-muted">Hubungi admin untuk dapatkan pautan baru.</span></div>' +
+        '<div class="card sf-group" style="margin-top:12px">' + person('Admin', ADMIN) + '</div>';
+    }
+    function fail(t, s) { if (!main.querySelector('.an-kid')) main.innerHTML = '<div class="card sf-empty"><b>' + esc(t) + '</b><span class="sf-muted">' + esc(s) + '</span></div>'; }
+    var k = (/[#&]k=([^&]+)/.exec(location.hash) || [])[1] || '';
+    try { k = decodeURIComponent(k); } catch (e) { k = ''; }
+    if (!k) { try { k = localStorage.getItem(KEY + '-k') || ''; } catch (e) {} }   // opened from the home screen without the link
+    // Demo (owner 31 Dec 2026, to see the page on a phone): #k=demo shows an invented family. Nothing is fetched.
+    if (k === 'demo') return draw({ family: 'Ahmad (contoh)', admin: ADMIN, kids: [
+      { name: 'Aisyah Binti Ahmad', kelas: 'Darjah 3', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: { van: 'WA 2438 U', time: '6:30 am', place: 'Rumah', driver: { name: 'Ummi', phone: ADMIN } },
+        balik: { van: 'MCN 8413', time: '1:30 pm', place: 'Transit Bangi Perdana', driver: { name: 'Iskandar', phone: ADMIN } } },
+      { name: 'Adam Bin Ahmad', kelas: 'Darjah 1', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: null,
+        balik: { van: 'BGL 6186', time: '1:00 pm', place: 'Rumah', driver: { name: 'Roslan', phone: ADMIN } }, special: 'Selasa & Rabu pergi 11:00 pagi' }] });
+    if (!/^CUS-[\w-]{1,20}\.\d{1,4}\.[\w-]{22}$/.test(k)) return bad('Pautan ini tidak lengkap.');
+    try { localStorage.setItem(KEY + '-k', k); var old = JSON.parse(localStorage.getItem(KEY + '-d') || 'null'); if (old && old.k === k) draw(old.d); } catch (e) {}
+    fetch('/api/anak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: k }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) { draw(d); try { localStorage.setItem(KEY + '-d', JSON.stringify({ k: k, d: d })); } catch (e) {} return; }
+        if (d && d.error === 'BAD_LINK') { try { localStorage.removeItem(KEY + '-d'); localStorage.removeItem(KEY + '-k'); } catch (e) {} return bad('Pautan ini tidak sah atau sudah ditukar.'); }
+        fail('Tak dapat dimuatkan', 'Cuba lagi sebentar lagi.');
+      })
+      .catch(function () { fail('Tiada sambungan internet', 'Cuba lagi bila ada internet.'); });
+  })();
+  </script>
+</body>
+</html>
