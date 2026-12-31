@@ -77,3 +77,17 @@ button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .ad-ptr.spin svg { animation: ad-ptr-spin .8s linear infinite; }
 @keyframes ad-ptr-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ad-ptr.spin svg { animation-duration: 2.4s; } }
+
+/* Full-screen loading while an action runs (owner 31 Dec 2026): faded, blurred page behind, a ring in the middle. */
+.ad-load { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(10, 22, 32, .45);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; transition: opacity .2s ease; }
+.ad-load.on { opacity: 1; }
+.ad-load-box { display: grid; justify-items: center; gap: 14px; padding: 22px 26px; border-radius: 18px; background: var(--card, #fff);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25); min-width: 150px; transform: scale(.94); transition: transform .2s ease; }
+.ad-load.on .ad-load-box { transform: scale(1); }
+.ad-load svg { width: 48px; height: 48px; animation: ad-load-spin .9s linear infinite; }
+.ad-load-bg { fill: none; stroke: var(--line, rgba(127, 127, 127, .25)); stroke-width: 4; }
+.ad-load-arc { fill: none; stroke: var(--yellow, #f5c84e); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 125.7; stroke-dashoffset: 88; }
+.ad-load-t { font-weight: 600; font-size: 15px; color: var(--ink, inherit); text-align: center; }
+@keyframes ad-load-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ad-load svg { animation-duration: 2.4s; } .ad-load, .ad-load-box { transition: none; } }
