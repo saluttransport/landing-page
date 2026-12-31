@@ -39,6 +39,21 @@
     .an-van { width: 84px; height: 58px; border-radius: 12px; object-fit: cover; flex: none; background: var(--chip); }
     .an-ph { width: 84px; height: 58px; border-radius: 12px; flex: none; display: grid; place-items: center; background: var(--chip); font-size: 26px; }
     .an-note { margin: 0 14px 12px; padding: 8px 10px; border-radius: 10px; background: var(--amber-soft); color: #8a5a00; font-size: 14px; font-weight: 600; }
+    /* Option A (owner 31 Dec 2026): one card per child, big time, van photo on the right, two buttons. */
+    .an-kid { padding: 16px; margin: 0 0 12px; }
+    .an-kname { font-family: Poppins, "Open Sans", Arial, sans-serif; font-weight: 700; font-size: 18px; }
+    .an-trip { display: flex; gap: 12px; align-items: center; margin-top: 14px; }
+    .an-trip .k { flex: 1; min-width: 0; }
+    .an-pill { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .4px; padding: 3px 9px; border-radius: 999px; }
+    .an-pill.p { background: var(--amber-soft); color: #8a5a00; } .an-pill.b { background: rgba(15, 139, 141, .14); color: var(--teal); }
+    .an-big { font-family: Poppins, "Open Sans", Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15; margin-top: 4px; }
+    .an-who { margin-top: 8px; font-size: 14px; color: var(--muted); }
+    .an-who b { color: var(--ink); }
+    .an-btns { display: flex; gap: 8px; margin-top: 10px; }
+    .an-btns a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border-radius: 14px; background: var(--bg); color: var(--ink); text-decoration: none; font-weight: 700; font-size: 15px; }
+    .an-btns a svg { color: #16a34a; } .an-btns a + a svg { color: var(--blue); }
+    .an-sep { border-top: 1px solid var(--line); margin-top: 16px; }
+    .an-kid .an-note { margin: 12px 0 0; }
     .sf-empty { padding: 26px 18px; text-align: center; }
     .sf-empty b { display: block; font-size: 18px; margin-bottom: 4px; }
     .an-foot { text-align: center; color: var(--faint); font-size: 12.5px; margin: 18px 8px 0; }
@@ -72,38 +87,38 @@
       return '<div class="ad-person"><b>' + esc(label) + '</b><a class="press" href="https://wa.me/' + esc(phone) + (text ? '?text=' + encodeURIComponent(text) : '') + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a>' +
         '<a class="press" href="tel:+' + esc(phone) + '">' + I.phone + 'Telefon</a></div>';
     }
+    function btns(phone, text) {
+      return '<div class="an-btns"><a class="press" href="https://wa.me/' + esc(phone) + (text ? '?text=' + encodeURIComponent(text) : '') + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a>' +
+        '<a class="press" href="tel:+' + esc(phone) + '">' + I.phone + 'Telefon</a></div>';
+    }
     function leg(kid, l, word) {
-      if (!l) return '';
       var place = l.place && !/^sekolah$/i.test(l.place) ? l.place : ''; if (/^rumah$/i.test(place)) place = 'rumah';
-      var where = word === 'Pergi' ? (place ? 'Diambil di ' + place : 'Pergi ke sekolah') : (place ? 'Dihantar ke ' + place : 'Balik dari sekolah'), d = l.driver;
-      return '<div class="sf-item tall"><span class="an-leg ' + (word === 'Pergi' ? 'p' : 'b') + '">' + (word === 'Pergi' ? 'P' : 'B') + '</span><span class="k"><span class="sf-small">' + word + '</span>' +
-          '<span class="an-time">' + esc(niceTime(l.time)) + '</span><span class="sf-small">' + esc(where) + '</span></span></div>' +
-        '<div class="sf-item tall"><img class="an-van" src="/assets/van/' + slug(l.van) + '.webp" alt="Van ' + esc(l.van) + '" loading="lazy" onerror="this.outerHTML=\'<span class=an-ph>🚌</span>\'">' +
-          '<span class="k"><span class="sf-name">🚌 ' + esc(l.van) + '</span><span class="sf-small">' + (d ? 'Pemandu: ' + esc(d.name) : 'Pemandu akan dimaklumkan') + '</span></span></div>' +
-        (d && d.phone ? person('Pemandu', d.phone, 'Assalamualaikum, saya ibu/bapa ' + firstName(kid.name) + ' (Salut Transport).') : '');
+      var where = word === 'Pergi' ? (place ? 'Dari ' + place : 'Ke sekolah') : (place ? 'Ke ' + place : 'Dari sekolah'), d = l.driver;
+      return '<div class="an-trip"><div class="k"><span class="an-pill ' + (word === 'Pergi' ? 'p' : 'b') + '">' + word.toUpperCase() + '</span>' +
+          '<div class="an-big">' + esc(niceTime(l.time)) + '</div><div class="sf-small">' + esc(where) + '</div></div>' +
+          '<img class="an-van" src="/assets/van/' + slug(l.van) + '.webp" alt="Van ' + esc(l.van) + '" loading="lazy" onerror="this.outerHTML=\'<span class=an-ph>🚌</span>\'"></div>' +
+        '<div class="an-who"><b>' + esc(l.van) + '</b> · ' + (d ? 'Pemandu ' + esc(d.name) : 'Pemandu akan dimaklumkan') + '</div>' +
+        (d && d.phone ? btns(d.phone, 'Assalamualaikum, saya ibu/bapa ' + firstName(kid.name) + ' (Salut Transport).') : '');
     }
     function draw(d) {
-      // Two sessions of one child are two records with the same name: one child, every trip.
+      // Two sessions of one child are two records with the same name: one card, every trip.
       var by = {}, order = [];
       (d.kids || []).forEach(function (k) { var key = String(k.name).trim().toLowerCase(); if (!by[key]) { by[key] = []; order.push(key); } by[key].push(k); });
       // The top bar already says "Van anak" (owner 31 Dec 2026): the family name is the title.
-      var h = '<div class="sf-muted" style="margin:2px 2px 0">Maklumat van anak anda</div><h1 class="sf-large" style="font-size:24px">' + esc(d.family ? 'Keluarga ' + d.family : 'Salut Transport') + '</h1>';
+      var h = '<div class="sf-muted" style="margin:2px 2px 0">Maklumat van anak anda</div><h1 class="sf-large" style="font-size:24px;margin-bottom:14px">' + esc(d.family ? 'Keluarga ' + d.family : 'Salut Transport') + '</h1>';
       if (!order.length) h += '<div class="card sf-empty"><b>Tiada anak aktif buat masa ini</b><span class="sf-muted">Jika ini tidak betul, hubungi admin di bawah.</span></div>';
       order.forEach(function (key) {
-        var recs = by[key], k = recs[0], many = recs.length > 1;
-        h += '<div class="sf-section">' + esc(firstName(k.name)) + '</div><div class="card sf-group">' +
-          '<div class="sf-profile" style="margin:0"><div class="sf-av" style="background:' + avColor(k.name) + '">' + esc(initials(k.name)) + '</div><div><b>' + esc(k.name) + '</b><div class="sf-small">' +
-          esc([k.kelas, many ? '' : k.school, many ? '' : (k.session ? 'Sesi ' + String(k.session).toLowerCase() : '')].filter(Boolean).join(' · ')) + '</div>' +
-          (k.start ? '<div class="sf-pills"><span class="sf-pill ok">Mula ' + esc(niceDay(k.start)) + '</span></div>' : '') + '</div></div>';
+        var recs = by[key], k = recs[0], many = recs.length > 1, legs = [];
         recs.forEach(function (r) {
-          if (many) h += '<div class="sf-item"><span class="k sf-small" style="font-weight:700">' + esc([r.school, r.session ? 'Sesi ' + String(r.session).toLowerCase() : ''].filter(Boolean).join(' · ')) + '</span></div>';
-          h += leg(r, r.pergi, 'Pergi') + leg(r, r.balik, 'Balik');
-          if (!r.pergi && !r.balik) h += '<div class="sf-item"><span class="k sf-small">Van dan masa belum ditetapkan. Admin akan maklumkan.</span></div>';
-          if (r.special) h += '<div class="an-note">Jadual khas: ' + esc(r.special) + '</div>';
+          var tag = many ? '<div class="sf-small" style="margin-top:14px;font-weight:700">' + esc([r.school, r.session ? 'Sesi ' + String(r.session).toLowerCase() : ''].filter(Boolean).join(' · ')) + '</div>' : '';
+          var part = (r.pergi ? leg(r, r.pergi, 'Pergi') : '') + (r.pergi && r.balik ? '<div class="an-sep"></div>' : '') + (r.balik ? leg(r, r.balik, 'Balik') : '');
+          if (!r.pergi && !r.balik) part = '<div class="sf-small" style="margin-top:12px">Van dan masa belum ditetapkan. Admin akan maklumkan.</div>';
+          legs.push(tag + part + (r.special ? '<div class="an-note">Jadual khas: ' + esc(r.special) + '</div>' : ''));
         });
-        h += '</div>';
+        h += '<div class="card an-kid"><div class="an-kname">' + esc(firstName(k.name)) + '</div><div class="sf-small">' +
+          esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + (k.start ? ' · Mula ' + esc(niceDay(k.start)) : '') + '</div>' + legs.join('<div class="an-sep"></div>') + '</div>';
       });
-      h += '<div class="sf-section">Yuran, pertukaran atau aduan</div><div class="card sf-group">' + person('Admin', d.admin || ADMIN) + '</div>' +
+      h += '<div class="card an-kid"><div class="an-kname" style="font-size:16px">Yuran, pertukaran atau aduan</div><div class="sf-small">Hubungi admin Salut Transport</div>' + btns(d.admin || ADMIN) + '</div>' +
         '<div class="an-foot">Maklumat dikemas kini terus daripada sistem Salut Transport.<br>Pautan ini khas untuk keluarga anda. Jangan kongsi dengan orang yang tidak dikenali.</div>';
       main.innerHTML = h;
     }
@@ -111,12 +126,12 @@
       main.innerHTML = '<div class="card sf-empty" style="margin-top:8px"><b>' + esc(msg) + '</b><span class="sf-muted">Hubungi admin untuk dapatkan pautan baru.</span></div>' +
         '<div class="card sf-group" style="margin-top:12px">' + person('Admin', ADMIN) + '</div>';
     }
-    function fail(t, s) { if (!main.querySelector('.sf-profile')) main.innerHTML = '<div class="card sf-empty"><b>' + esc(t) + '</b><span class="sf-muted">' + esc(s) + '</span></div>'; }
+    function fail(t, s) { if (!main.querySelector('.an-kid')) main.innerHTML = '<div class="card sf-empty"><b>' + esc(t) + '</b><span class="sf-muted">' + esc(s) + '</span></div>'; }
     var k = (/[#&]k=([^&]+)/.exec(location.hash) || [])[1] || '';
     try { k = decodeURIComponent(k); } catch (e) { k = ''; }
     if (!k) { try { k = localStorage.getItem(KEY + '-k') || ''; } catch (e) {} }   // opened from the home screen without the link
     // Demo (owner 31 Dec 2026, to see the page on a phone): #k=demo shows an invented family. Nothing is fetched.
-    if (k === 'demo') return draw({ family: 'Ahmad Bin Contoh (contoh)', admin: ADMIN, kids: [
+    if (k === 'demo') return draw({ family: 'Ahmad (contoh)', admin: ADMIN, kids: [
       { name: 'Aisyah Binti Ahmad', kelas: 'Darjah 3', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: { van: 'WA 2438 U', time: '6:30 am', place: 'Rumah', driver: { name: 'Ummi', phone: ADMIN } },
         balik: { van: 'MCN 8413', time: '1:30 pm', place: 'Transit Bangi Perdana', driver: { name: 'Iskandar', phone: ADMIN } } },
       { name: 'Adam Bin Ahmad', kelas: 'Darjah 1', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: null,
