@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.5.1';
+  var VERSION = '2.6.0';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -426,6 +426,9 @@
       return '<div class="ad-person"><b>' + esc(p.label) + '</b><a class="press" href="https://wa.me/' + esc(p.phone) + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a><a class="press" href="tel:+' + esc(p.phone) + '">' + I.phone + 'Telefon</a></div>'; }).join('') +
       (b && b.url && b.status !== 'paid' ? '<button class="ad-copy press" data-copy="' + esc(b.url) + '">' + I.link + 'Salin pautan bayaran</button>' : '') + '</div>';
     var finfo = infoRow('Alamat', d.address, mapLink(d.address)) + infoRow('Email', d.email) + infoRow('ID keluarga', d.cid);
+    // Parent page (owner 31 Dec 2026): the family's own private link to salut.my/anak.
+    if (d.parentLink) finfo += '<div class="sf-item tall"><span class="k"><span class="sf-small">Link van anak (untuk ibu bapa)</span><span class="sf-small" style="white-space:normal">Peribadi untuk keluarga ni sahaja</span>' +
+      '<span class="ad-linkbtns"><button class="ad-map press" data-plink>' + I.link + 'Salin link</button><button class="ad-map press" data-preset>Tukar link</button></span></span></div>';
     if (finfo) h += '<div class="sf-section">Maklumat keluarga</div><div class="sf-group card">' + finfo + '</div>';
     // Tahap 3 (owner 26 Dec 2026): rebuild or cancel this month's unpaid bill from the app.
     if (b && b.inv && b.status !== 'paid') h += '<div class="sf-section">Bil ' + esc(monthName(b.month)) + '</div><div class="sf-group card">' +
@@ -875,6 +878,14 @@
         });
       }, 'danger']]);
   }
+  function linkReset() {
+    var d = state.famData;
+    sheet('Tukar link ibu bapa?', '<div class="sf-muted" style="margin:0">Link lama keluarga ' + esc(d.parent) + ' akan berhenti berfungsi serta-merta. Guna bila link tersebar kepada orang lain. Hantar link baru kepada ibu bapa selepas ini.</div>',
+      [['Kembali', closeSheet, 'sec'], ['Tukar link', function () {
+        busy('Menukar…');
+        api('adm_link_reset', { cid: d.cid }).then(function (r) { closeSheet(); if (!r.ok) return failed(r); d.parentLink = r.parentLink; toast('Link baru dibuat'); render(); });
+      }, 'danger']]);
+  }
   function bind() {
     app.querySelectorAll('[data-fam]').forEach(function (b) { b.onclick = function () { openFamily(b.dataset.fam); }; });
     app.querySelectorAll('[data-stufam]').forEach(function (b) { b.onclick = function () { state.stu = ''; openFamily(b.dataset.stufam); }; });
@@ -907,6 +918,8 @@
       api('adm_seen', { key: k }).then(function (r) { if (!r.ok) failed(r); }); }; });
     var an = app.querySelector('[data-addnote]'); if (an) an.onclick = function () { noteSheet(state.fam); };
     var pa = app.querySelector('[data-padd]'); if (pa) pa.onclick = function () { pelAdd(); };
+    var pl = app.querySelector('[data-plink]'); if (pl) pl.onclick = function () { var u = state.famData.parentLink; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Link disalin'); }, function () { prompt('Salin link ni:', u); }); };
+    var pr = app.querySelector('[data-preset]'); if (pr) pr.onclick = linkReset;
     app.querySelectorAll('[data-pdel]').forEach(function (b) { b.onclick = function () { pelDel(+b.dataset.pdel); }; });
     app.querySelectorAll('[data-billfix]').forEach(function (x) { x.onclick = function () { billFix(x.dataset.billfix); }; });
     app.querySelectorAll('[data-billnew]').forEach(function (x) { x.onclick = billNew; });
@@ -976,7 +989,7 @@
       res = bs.length ? { ok: true, cid: data.cid, parent: bs[0].parent, phones: [{ phone: '60100000001', label: 'Bapa' }, { phone: '60100000002', label: 'Ibu' }],
         kids: bs[0].kids.map(function (k, i) { return { id: 'STU-' + (Number(data.cid.slice(4)) * 2 + i), name: k + ' Bin Contoh', school: 'SK Jalan 3', session: 'Pagi', fee: 'RM ' + (bs[0].amount / bs[0].kids.length).toFixed(2), pergi: { van: 'WA 2438 U', time: '6:30 am' }, balik: i ? null : { van: 'WA 2438 U', time: '1:30 pm' } }; }),
         bills: bs.map(function (b, i) { return { key: b.key, month: b.month, amount: b.amount, status: b.status, late: b.late, due: b.month + '-05', paidAt: b.paidAt, url: b.url, invoice: b.invoice, inv: i === 0 && data.cid !== 'CUS-8' ? 'INV-202702-00' + String(10 + Number(data.cid.slice(4))) : '' }; }),   // CUS-8: no bill this month (bil susulan)
-        address: 'No 12, Jalan 3/6K, Seksyen 3, 43650 Bandar Baru Bangi', email: 'contoh@example.com', pelarasan: (db.pel = db.pel || {})[data.cid] || [],
+        address: 'No 12, Jalan 3/6K, Seksyen 3, 43650 Bandar Baru Bangi', email: 'contoh@example.com', parentLink: 'https://salut.my/anak/#k=' + data.cid + '.' + ((db.lv = db.lv || {})[data.cid] || 1) + '.demoDEMOdemoDEMOdemo12', pelarasan: (db.pel = db.pel || {})[data.cid] || [],
         sent: [{ month: '2027-02', type: 'MONTHLY_INVOICE', at: '2027-01-25T07:12', ok: data.cid !== 'CUS-6', to: 'Bapa …0001' }, { month: '2027-02', type: 'MONTHLY_INVOICE', at: '2027-01-25T07:12', ok: data.cid !== 'CUS-6', to: 'Ibu …0002' }, { month: '2027-02', type: 'DUE_DATE', at: '2027-02-05T09:00', ok: true, to: 'Bapa …0001' }, { month: '2027-02', type: 'ADMIN_PAID', at: '2027-02-05T09:01', ok: true, to: 'Admin …0277' }, { month: '2027-02', type: 'ADMIN_PAID', at: '2027-02-05T09:01', ok: true, to: 'Admin …3007' }], notes: db.notes[data.cid] || [] } : { ok: false, error: 'NO_FAMILY' };
     } else if (action === 'adm_feed') res = { ok: true, items: [{ at: '2027-02-08T09:41', kind: 'paid', text: 'Faridah Binti Contoh bayar RM80.00', cid: 'CUS-2' }, { at: '2027-02-07T14:30', kind: 'reg', text: 'Pendaftaran baru: Contoh' },
       { at: '2027-02-05T09:00', kind: 'sent', text: 'Peringatan 5hb dihantar: 6 mesej' }, { at: '2027-01-25T07:12', kind: 'warn', text: 'Invois dihantar: 15 mesej, 1 gagal' }] };
@@ -986,6 +999,7 @@
       if (data.op === 'add') L.push({ row: Date.now(), month: data.month, rm: data.rm, why: data.why, by: 'Awe (app)', at: '31/12/2026' });
       else db.pel[data.cid] = L.filter(function (x) { return x.row !== data.row; });
       res = { ok: true, pelarasan: db.pel[data.cid].slice().sort(function (a, b) { return a.month.localeCompare(b.month); }) }; }
+    else if (action === 'adm_link_reset') { (db.lv = db.lv || {})[data.cid] = (db.lv[data.cid] || 1) + 1; res = { ok: true, parentLink: 'https://salut.my/anak/#k=' + data.cid + '.' + db.lv[data.cid] + '.demoDEMOdemoDEMOdemo12' }; }
     else if (action === 'adm_seen') { db.msgs = db.msgs.filter(function (m) { return m.key !== data.key; }); res = { ok: true }; }
     else if (action === 'adm_push') res = { ok: true };
     else if (action === 'adm_status') res = { ok: true, today: '2027-02-08', month: '2027-02',
