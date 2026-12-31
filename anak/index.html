@@ -86,7 +86,8 @@
       // Two sessions of one child are two records with the same name: one child, every trip.
       var by = {}, order = [];
       (d.kids || []).forEach(function (k) { var key = String(k.name).trim().toLowerCase(); if (!by[key]) { by[key] = []; order.push(key); } by[key].push(k); });
-      var h = '<div class="sf-muted" style="margin:2px 2px 0">' + esc(d.family ? 'Keluarga ' + d.family : 'Salut Transport') + '</div><h1 class="sf-large" style="font-size:26px">Van anak</h1>';
+      // The top bar already says "Van anak" (owner 31 Dec 2026): the family name is the title.
+      var h = '<div class="sf-muted" style="margin:2px 2px 0">Maklumat van anak anda</div><h1 class="sf-large" style="font-size:24px">' + esc(d.family ? 'Keluarga ' + d.family : 'Salut Transport') + '</h1>';
       if (!order.length) h += '<div class="card sf-empty"><b>Tiada anak aktif buat masa ini</b><span class="sf-muted">Jika ini tidak betul, hubungi admin di bawah.</span></div>';
       order.forEach(function (key) {
         var recs = by[key], k = recs[0], many = recs.length > 1;
@@ -107,7 +108,7 @@
       main.innerHTML = h;
     }
     function bad(msg) {
-      main.innerHTML = '<h1 class="sf-large" style="font-size:26px">Van anak</h1><div class="card sf-empty"><b>' + esc(msg) + '</b><span class="sf-muted">Hubungi admin untuk dapatkan pautan baru.</span></div>' +
+      main.innerHTML = '<div class="card sf-empty" style="margin-top:8px"><b>' + esc(msg) + '</b><span class="sf-muted">Hubungi admin untuk dapatkan pautan baru.</span></div>' +
         '<div class="card sf-group" style="margin-top:12px">' + person('Admin', ADMIN) + '</div>';
     }
     function fail(t, s) { if (!main.querySelector('.sf-profile')) main.innerHTML = '<div class="card sf-empty"><b>' + esc(t) + '</b><span class="sf-muted">' + esc(s) + '</span></div>'; }
