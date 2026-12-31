@@ -63,6 +63,16 @@
     .an-zoom b { color: #fff; font-family: Poppins, "Open Sans", Arial, sans-serif; font-size: 20px; margin-top: 14px; }
     .an-zoom span { color: #a3b2be; font-size: 14px; margin-top: 4px; }
     .an-zoom button { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 22px; cursor: pointer; }
+    /* Child photo (owner 31 Dec 2026): tap the round picture to add the child's face; the admin approves it first. */
+    .an-head { display: flex; align-items: center; gap: 12px; }
+    .an-face { position: relative; width: 58px; height: 58px; border-radius: 50%; flex: none; border: 0; padding: 0; cursor: pointer; color: #fff; font-weight: 800; font-size: 19px; display: grid; place-items: center; overflow: visible; }
+    .an-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .an-face i { position: absolute; right: -3px; bottom: -3px; width: 24px; height: 24px; border-radius: 50%; background: var(--yellow); color: var(--navy); display: grid; place-items: center; font-style: normal; font-size: 13px; border: 2px solid var(--card); }
+    .an-wait { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--amber-soft); color: #8a5a00; }
+    .an-prev { width: 160px; height: 160px; border-radius: 50%; margin: 6px auto 12px; background: var(--chip) center / cover no-repeat; display: grid; place-items: center; font-size: 64px; }
+    .an-pick { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border-radius: 14px; background: var(--card); color: var(--ink); font-weight: 700; font-size: 15px; cursor: pointer; box-shadow: var(--shadow); }
+    .an-consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 14px; line-height: 1.45; }
+    .an-consent input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--teal); }
     .sf-empty { padding: 26px 18px; text-align: center; }
     .sf-empty b { display: block; font-size: 18px; margin-bottom: 4px; }
     .an-foot { text-align: center; color: var(--faint); font-size: 12.5px; margin: 18px 8px 0; }
@@ -124,14 +134,63 @@
           if (!r.pergi && !r.balik) part = '<div class="sf-small" style="margin-top:12px">Van dan masa belum ditetapkan. Admin akan maklumkan.</div>';
           legs.push(tag + part + (r.special ? '<div class="an-note">Jadual khas: ' + esc(r.special) + '</div>' : ''));
         });
-        h += '<div class="card an-kid"><div class="an-kname">' + esc(firstName(k.name)) + '</div><div class="sf-small">' +
-          esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + '</div>' + legs.join('<div class="an-sep"></div>') + '</div>';
+        var photo = recs.filter(function (r) { return r.photo; })[0];
+        h += '<div class="card an-kid"><div class="an-head"><button class="an-face press" data-face="' + esc(k.id || '') + '" aria-label="Gambar ' + esc(firstName(k.name)) + '" style="background:' + avColor(k.name) + '">' +
+          (photo ? '<img src="' + photo.photo + '" alt="">' : esc(initials(k.name))) + '<i aria-hidden="true">📷</i></button>' +
+          '<div><div class="an-kname">' + esc(firstName(k.name)) + '</div><div class="sf-small">' + esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + '</div>' +
+          (photo && photo.photoStatus === 'Menunggu' ? '<span class="an-wait">Gambar menunggu semakan admin</span>' : '') + '</div></div>' + legs.join('<div class="an-sep"></div>') + '</div>';
       });
       h += '<div class="card an-kid"><div class="an-kname" style="font-size:16px">Yuran, pertukaran atau aduan</div><div class="sf-small">Hubungi admin Salut Transport</div>' + btns(d.admin || ADMIN) + '</div>' +
         '<div class="an-foot">Maklumat dikemas kini terus daripada sistem Salut Transport.<br>Pautan ini khas untuk keluarga anda. Jangan kongsi dengan orang yang tidak dikenali.</div>';
       main.innerHTML = h;
       main.querySelectorAll('[data-zoom]').forEach(function (im) { im.onclick = function () { zoom(im.dataset.zoom, im.dataset.plate, im.dataset.driver); }; });
+      main.querySelectorAll('[data-face]').forEach(function (b) { b.onclick = function () { var kid = (d.kids || []).filter(function (x) { return x.id === b.dataset.face; })[0]; if (kid) facePick(kid, d); }; });
     }
+    // ---------- child photo ----------
+    function shrink(file) {   // square, 320 px, JPEG under 44,000 characters, done on the phone before sending
+      return new Promise(function (ok, no) {
+        var url = URL.createObjectURL(file), im = new Image();
+        im.onload = function () {
+          var s = Math.min(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 320;
+          c.getContext('2d').drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, 320, 320); URL.revokeObjectURL(url);
+          var q = .82, out = c.toDataURL('image/jpeg', q); while (out.length > 44000 && q > .35) { q -= .08; out = c.toDataURL('image/jpeg', q); }
+          out.length > 44000 ? no(new Error('big')) : ok(out);
+        };
+        im.onerror = function () { URL.revokeObjectURL(url); no(new Error('read')); };
+        im.src = url;
+      });
+    }
+    function sheet(html) { var el = document.createElement('div'); el.className = 'sf-sheet-wrap'; el.innerHTML = '<div class="sf-sheet" role="dialog" aria-modal="true"><div class="sf-grab"></div>' + html + '</div>';
+      el.addEventListener('click', function (e) { if (e.target === el) el.remove(); }); document.body.appendChild(el); return el; }
+    function send(body) { return fetch('/api/anak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'NETWORK' }; }); }
+    var FERR = { NO_CONSENT: 'Sila tandakan kebenaran dahulu.', BAD_PHOTO: 'Gambar tak dapat dibaca. Cuba gambar lain.', TOO_LARGE: 'Gambar terlalu besar. Cuba gambar lain.', NOT_YOUR_CHILD: 'Anak ini tiada dalam keluarga anda.', BAD_LINK: 'Pautan ini tidak sah atau sudah ditukar.', NETWORK: 'Tiada sambungan internet.' };
+    function facePick(kid, d) {
+      if (k === 'demo') return alert('Ini page contoh. Dalam pautan keluarga sebenar, ibu bapa boleh muat naik gambar anak di sini.');
+      var has = !!kid.photo, img = '', name = firstName(kid.name);
+      var el = sheet('<h2>Gambar ' + esc(name) + '</h2><div class="sf-muted" style="margin:0 0 6px">Supaya pemandu dapat mengecam ' + esc(name) + '. Gambar muka sahaja, jelas dan terang.</div>' +
+        '<div class="an-prev" data-prev role="img" aria-label="Gambar ' + esc(name) + '" style="' + (kid.photo ? 'background-image:url(' + kid.photo + ')' : '') + '">' + (kid.photo ? '' : '👤') + '</div>' +
+        '<label class="an-pick press">📷 ' + (has ? 'Tukar gambar' : 'Ambil / pilih gambar') + '<input type="file" accept="image/*" data-file hidden></label>' +
+        '<label class="an-consent"><input type="checkbox" data-ok><span>Saya ibu/bapa/penjaga ' + esc(name) + ' dan saya benarkan gambar ini digunakan oleh pemandu dan admin Salut Transport untuk mengecam anak saya.</span></label>' +
+        '<div class="sf-error" data-err hidden></div><div class="sf-sheet-btns"><button class="sf-sbtn ' + (has ? 'danger' : 'sec') + '" data-b0>' + (has ? 'Padam gambar' : 'Batal') + '</button><button class="sf-sbtn main" data-b1>Hantar</button></div>' +
+        '<div class="sf-small" style="margin-top:12px;text-align:center">Admin akan semak dahulu sebelum gambar dihantar kepada pemandu.</div>');
+      var err = function (m) { var e = el.querySelector('[data-err]'); e.textContent = m; e.hidden = !m; };
+      el.querySelector('[data-file]').onchange = function (e) {
+        var f = e.target.files && e.target.files[0]; if (!f) return; err('');
+        shrink(f).then(function (u) { img = u; var pv = el.querySelector('[data-prev]'); pv.textContent = ''; pv.style.backgroundImage = 'url(' + u + ')'; }, function () { err('Gambar tak dapat dibaca. Cuba gambar lain.'); });
+      };
+      el.querySelector('[data-b0]').onclick = function () {
+        if (!has) return el.remove();
+        if (!confirm('Padam gambar ' + name + '? Pemandu tak akan nampak gambar ini lagi.')) return;
+        busyOn(el, true); send({ k: k, op: 'photo_del', id: kid.id }).then(function (r) { busyOn(el, false); if (!r.ok) return err(FERR[r.error] || 'Tidak berjaya. Cuba lagi.'); el.remove(); save(r); draw(r); });
+      };
+      el.querySelector('[data-b1]').onclick = function () {
+        if (!img) return err('Pilih atau ambil gambar dahulu.');
+        if (!el.querySelector('[data-ok]').checked) return err(FERR.NO_CONSENT);
+        busyOn(el, true); send({ k: k, op: 'photo_up', id: kid.id, img: img, consent: true }).then(function (r) { busyOn(el, false); if (!r.ok) return err(FERR[r.error] || 'Tidak berjaya. Cuba lagi.'); el.remove(); save(r); draw(r); });
+      };
+    }
+    function busyOn(el, on) { el.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); el.querySelector('[data-b1]').textContent = on ? 'Menghantar…' : 'Hantar'; }
+    function save(d) { try { localStorage.setItem(KEY + '-d', JSON.stringify({ k: k, d: d })); } catch (e) {} }
     function zoom(s, plate, driver) {
       var el = document.createElement('div'); el.className = 'an-zoom'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Gambar van ' + plate);
       el.innerHTML = '<button aria-label="Tutup">✕</button><img src="/assets/van/' + s + '-besar.webp" alt="Van ' + esc(plate) + '" onerror="this.src=\'/assets/van/' + s + '.webp\'"><b>🚌 ' + esc(plate) + '</b>' + (driver ? '<span>Pemandu ' + esc(driver) + '</span>' : '');
@@ -150,9 +209,9 @@
     if (!k) { try { k = localStorage.getItem(KEY + '-k') || ''; } catch (e) {} }   // opened from the home screen without the link
     // Demo (owner 31 Dec 2026, to see the page on a phone): #k=demo shows an invented family. Nothing is fetched.
     if (k === 'demo') return draw({ family: 'Ahmad (contoh)', admin: ADMIN, kids: [
-      { name: 'Aisyah Binti Ahmad', kelas: 'Darjah 3', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: { van: 'WA 2438 U', time: '6:30 am', place: 'Rumah', driver: { name: 'Ummi', phone: ADMIN } },
+      { id: 'D1', name: 'Aisyah Binti Ahmad', kelas: 'Darjah 3', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: { van: 'WA 2438 U', time: '6:30 am', place: 'Rumah', driver: { name: 'Ummi', phone: ADMIN } },
         balik: { van: 'MCN 8413', time: '1:30 pm', place: 'Transit Bangi Perdana', driver: { name: 'Iskandar', phone: ADMIN } } },
-      { name: 'Adam Bin Ahmad', kelas: 'Darjah 1', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: null,
+      { id: 'D2', name: 'Adam Bin Ahmad', kelas: 'Darjah 1', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: null,
         balik: { van: 'BGL 6186', time: '1:00 pm', place: 'Rumah', driver: { name: 'Roslan', phone: ADMIN } }, special: 'Selasa & Rabu pergi 11:00 pagi' }] });
     if (!/^CUS-[\w-]{1,20}\.\d{1,4}\.[\w-]{22}$/.test(k)) return bad('Pautan ini tidak lengkap.');
     try { localStorage.setItem(KEY + '-k', k); var old = JSON.parse(localStorage.getItem(KEY + '-d') || 'null'); if (old && old.k === k) draw(old.d); } catch (e) {}

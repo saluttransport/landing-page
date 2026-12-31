@@ -8,7 +8,7 @@
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /driver/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Driver';
-  var VERSION = '2.9.3';
+  var VERSION = '2.10.0';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -406,7 +406,23 @@
   }
 
   // ---------- views ----------
+  // Child photos (owner 31 Dec 2026): approved by the admin, shown only for children on this van, kept in memory only
+  // (never saved on the phone). Avatars marked data-face get the photo; the open row shows it big.
+  var FACE = {}, FACE_ASKED = {};
+  function fillFaces() {
+    var els = app.querySelectorAll('[data-face]'), need = [];
+    els.forEach(function (el) { var id = el.getAttribute('data-face'); if (FACE[id]) putFace(el, FACE[id]); else if (!FACE_ASKED[id] && need.indexOf(id) < 0) need.push(id); });
+    need = need.slice(0, 40); if (!need.length || !state.token) return;
+    need.forEach(function (id) { FACE_ASKED[id] = 1; });
+    api('photos', { ids: need }).then(function (r) {
+      if (!r || !r.ok || !r.photos) return;
+      Object.keys(r.photos).forEach(function (id) { FACE[id] = r.photos[id]; });
+      app.querySelectorAll('[data-face]').forEach(function (el) { var img = FACE[el.getAttribute('data-face')]; if (img) putFace(el, img); });
+    });
+  }
+  function putFace(el, img) { el.style.backgroundImage = 'url(' + img + ')'; el.classList.add('has-face'); if (el.hasAttribute('data-big')) el.hidden = false; }
   function render(anim) {
+    setTimeout(fillFaces, 0);
     var cls = anim === 'push' ? 'view-push' : anim === 'in' ? 'view-in' : '';
     if (!state.token) return renderLogin();
     if (state.tab === 'profile' && state.page === 'settings') return renderSettings(cls);
@@ -563,13 +579,14 @@
     box.innerHTML = '<div class="sf-list card">' + shown.map(function (x) {
       var open = state.openStu === x.id;
       var pills = x.legs.map(function (l) { var t = legText(l); return '<span class="sf-pill ' + t.cls + '">' + (l.leg === 'Pergi' ? 'Pergi' : 'Balik') + ': ' + esc(t.st) + '</span>'; }).join('');
-      var row = '<div class="sf-row' + (open ? ' is-open' : '') + '" data-stu="' + esc(x.id) + '"><div class="sf-av" style="background:' + avColor(x.id) + '">' + esc(initials(x.name)) + '</div>' +
+      var row = '<div class="sf-row' + (open ? ' is-open' : '') + '" data-stu="' + esc(x.id) + '"><div class="sf-av" data-face="' + esc(x.id) + '" style="background-color:' + avColor(x.id) + '">' + esc(initials(x.name)) + '</div>' +
         '<div class="sf-rmain"><div class="sf-name">' + esc(x.name) + '</div><div class="sf-small">' + esc([x.kelas, x.school].filter(Boolean).join(' · ')) + '</div><div class="sf-pills" style="margin-top:5px">' + pills + '</div></div></div>';
       if (!open) return row;
-      return row + '<div class="sf-detail">' + x.legs.map(function (l) { return '<div class="sf-small" style="white-space:normal;margin-top:4px"><b>' + (l.leg === 'Pergi' ? 'Pergi ' : 'Balik ') + esc(niceTime(l.time)) + '</b> · Van ' + esc(l.van) + ' · ' + esc(l.from) + ' → ' + esc(l.to) + '</div>'; }).join('') +
+      return row + '<div class="sf-detail"><div class="sf-facebig" data-face="' + esc(x.id) + '" data-big hidden></div>' + x.legs.map(function (l) { return '<div class="sf-small" style="white-space:normal;margin-top:4px"><b>' + (l.leg === 'Pergi' ? 'Pergi ' : 'Balik ') + esc(niceTime(l.time)) + '</b> · Van ' + esc(l.van) + ' · ' + esc(l.from) + ' → ' + esc(l.to) + '</div>'; }).join('') +
         '<div class="sf-small" style="margin-top:4px">' + esc(x.id) + (x.area ? ' · ' + esc(x.area) : '') + '</div>' + contact(x) + '</div>';
     }).join('') + '</div>' + (list.length > shown.length ? '<div class="sf-muted" style="text-align:center;margin:10px 0">' + (list.length - shown.length) + ' lagi. Taip nama untuk cari.</div>' : '');
     box.querySelectorAll('[data-stu]').forEach(function (r) { r.onclick = function () { buzz(); var id = r.getAttribute('data-stu'); state.openStu = state.openStu === id ? '' : id; drawStudents(); }; });
+    fillFaces();
   }
 
   // The names inside one trip (owner 19 Dec 2026): tap a trip in Semua van. Shown before the driver marks anyone and on
@@ -880,13 +897,13 @@
       : st === 'Sampai' ? '<span class="sf-badge ok">' + I.check + 'Sampai' + (s.sampaiAt ? ' ' + esc(s.sampaiAt) : '') + '</span>'
       : '<span class="sf-badge no">' + I.x + 'Tak datang</span>';
     var html = '<div class="sf-row' + (open ? ' is-open' : '') + (st === 'Tak datang' ? ' is-absent' : '') + '" data-open="' + id + '">' +
-      '<div class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '<em>' + s._n + '</em></div>' +
+      '<div class="sf-av" data-face="' + esc(s.id) + '" style="background-color:' + avColor(s.id) + '">' + esc(initials(s.name)) + '<em>' + s._n + '</em></div>' +
       '<div class="sf-rmain"><div class="sf-name">' + esc(s.name) + (s.notes ? ' <span class="sf-warn" title="Ada nota">' + I.warn + '</span>' : '') + (s.baru ? ' <span class="sf-pill new">Baru</span>' : '') + '</div>' +
       '<div class="sf-small">' + (st === 'Naik' ? '<b class="sf-in">Dalam van · </b>' : '') + esc(place(t, s)) + '</div>' + (s.notis && st !== 'Sampai' ? '<div class="sf-notis">' + I.note + 'Parent: tak naik</div>' : '') + '</div>' + quick + '</div>';
     if (open) {
       var fromRow = '<div>' + (t.leg === 'Pergi' ? I.pin : I.flag) + '<span><b>' + (t.leg === 'Pergi' ? 'Ambil: ' : 'Dari: ') + '</b>' + esc(s.from) + (t.leg === 'Pergi' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
       var toRow = '<div>' + (t.leg === 'Pergi' ? I.flag : I.pin) + '<span><b>' + (t.leg === 'Pergi' ? 'Ke: ' : 'Hantar: ') + '</b>' + esc(s.to) + (t.leg === 'Balik' && s.address ? '<br><span class="sf-small">' + esc(s.address) + '</span>' : '') + '</span></div>';
-      html += '<div class="sf-detail"><div class="sf-small">' + esc([s.kelas, s.school].filter(Boolean).join(' · ')) + '</div><div class="sf-route">' + fromRow + toRow + '</div>' +
+      html += '<div class="sf-detail"><div class="sf-facebig" data-face="' + esc(s.id) + '" data-big hidden></div><div class="sf-small">' + esc([s.kelas, s.school].filter(Boolean).join(' · ')) + '</div><div class="sf-route">' + fromRow + toRow + '</div>' +
         (s.notis ? '<div class="sf-note">' + I.note + '<span><b>Parent maklum: tak naik</b><br>' + esc(notisText(s.notis)) + '</span></div>' : '') +
         (s.notes ? '<div class="sf-note">' + I.warn + '<span>' + esc(s.notes) + '</span></div>' : '') + actions(s) + navLinks(t, s) + contact(s) + '</div>';
     }
@@ -1013,6 +1030,7 @@
       return { id: s.id, name: s.name, kelas: s.kelas, school: s.school, parent: s.parent, phones: s.phones, phoneLabels: s.phoneLabels, area: s.area, legs: [{ leg: 'Pergi', key: db.trips[0].key, van: 'WA 2438 U', time: '6:30 am', from: s.from, to: s.to, status: s.status, notis: s.notis || null, naikAt: s.status ? '6:41' : '', sampaiAt: s.status === 'Sampai' ? '7:02' : '' }].concat(b ? [{ leg: 'Balik', key: db.trips[1].key, van: 'WA 2438 U', time: '1:00 pm', from: b.from, to: b.to, status: b.status, naikAt: '', sampaiAt: '' }] : []) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) } : { ok: false, error: 'NOT_ADMIN' };
     else if (action === 'today') res = { ok: true, date: today(), driver: me, holiday: /[?&]cuti\b/.test(location.search) ? { off: true, reason: 'Hujung minggu' } : { off: false, reason: '' }, trips: JSON.parse(JSON.stringify(db.trips)) };
     else if (action === 'pushsub') res = { ok: true };
+    else if (action === 'photos') res = { ok: true, photos: (data.ids || []).indexOf('D1') >= 0 ? { D1: '/assets/logo-128.png' } : {} };
     else if (action === 'pin') res = data.oldPin === '1234' || data.oldPin === '9999' || data.oldPin === '5555' ? (/^(\d)\1{3}$/.test(data.newPin) || data.newPin === '1234' ? { ok: false, error: 'WEAK_PIN' } : { ok: true }) : { ok: false, error: 'WRONG_PIN' };
     else if (action === 'mark') { db.trips.forEach(function (t) { if (t.key === data.trip) t.students.forEach(function (s) { if (s.id === data.studentId) s.status = data.status; }); }); res = { ok: true }; }
     else if (action === 'order') { var t = db.trips.filter(function (x) { return x.key === data.trip; })[0], pos = {}; data.ids.forEach(function (id, i) { pos[id] = i; }); t.students.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); t.ordered = true; res = { ok: true }; }

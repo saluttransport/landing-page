@@ -3,7 +3,7 @@ import { sendPush, type PushSub } from "../lib/webpush";
 
 // Salut Staff (app pemandu, /staff/) talks to its own Apps Script project through this function, so the Apps Script
 // URL and the shared secret never reach the phone. The Apps Script side checks the driver's log-in token itself.
-const ACTIONS = new Set(["login", "today", "mark", "order", "note", "finish", "overview", "students", "pin", "pushsub"]);
+const ACTIONS = new Set(["login", "today", "mark", "order", "note", "finish", "overview", "students", "pin", "pushsub", "photos"]);
 const MAX_BODY = 8_192;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {

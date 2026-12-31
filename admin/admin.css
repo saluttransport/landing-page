@@ -102,3 +102,9 @@ button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 /* Parent link buttons on the family page (31 Dec 2026) */
 .ad-linkbtns { display: flex; gap: 18px; flex-wrap: wrap; }
 .ad-linkbtns .ad-map { border: 0; background: none; padding: 0; cursor: pointer; font-family: inherit; }
+
+/* Child photos (31 Dec 2026): review cards and the photo on the pupil page */
+.ad-photo { padding: 16px; margin: 0 0 12px; }
+.ad-photo-img { width: 180px; height: 180px; border-radius: 50%; margin: 0 auto 12px; background: var(--chip) center / cover no-repeat; }
+.ad-face { background-position: center; background-size: cover; background-repeat: no-repeat; }
+.ad-face.has-photo { color: transparent; }

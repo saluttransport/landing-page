@@ -13,12 +13,16 @@ export default async (req: Request) => {
   if (origin && origin !== new URL(req.url).origin) return json({ ok: false, error: "ORIGIN_REJECTED" }, 403);
   const appsScriptUrl = Netlify.env.get("SALUT_STAFF_APPS_SCRIPT_URL"), sharedSecret = Netlify.env.get("SALUT_STAFF_SHARED_SECRET");
   if (!appsScriptUrl || !sharedSecret) return json({ ok: false, error: "NOT_CONFIGURED" }, 503);
-  let k = "";
+  let k = "", extra: Record<string, unknown> = {};
   try {
     const text = await req.text();
-    if (text.length > 400) return json({ ok: false, error: "BAD_LINK" }, 400);
-    const body = JSON.parse(text) as { k?: unknown };
+    // A child photo (owner 31 Dec 2026) is a small JPEG of at most 45,000 characters; anything bigger is refused here.
+    if (text.length > 48_000) return json({ ok: false, error: "TOO_LARGE" }, 413);
+    const body = JSON.parse(text) as { k?: unknown; op?: unknown; id?: unknown; img?: unknown; consent?: unknown };
     k = typeof body.k === "string" ? body.k.trim() : "";
+    if (body.op === "photo_up" || body.op === "photo_del") {
+      extra = { op: body.op, id: typeof body.id === "string" ? body.id.slice(0, 40) : "", img: typeof body.img === "string" ? body.img : "", consent: body.consent === true };
+    }
   } catch {
     return json({ ok: false, error: "BAD_LINK" }, 400);
   }
@@ -26,7 +30,7 @@ export default async (req: Request) => {
   try {
     const upstream = await fetch(appsScriptUrl, {
       method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ type: "staff_api", sharedSecret, action: "anak", data: { k }, token: "" }),
+      body: JSON.stringify({ type: "staff_api", sharedSecret, action: "anak", data: { k, ...extra }, token: "" }),
       redirect: "follow", signal: AbortSignal.timeout(15_000),
     });
     const result = await upstream.json().catch(() => null) as { ok?: unknown } | null;
