@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.5.0';
+  var VERSION = '2.5.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -483,7 +483,7 @@
   function stuList() { return (state.stus && state.stus.students) || []; }
   function pending() { return stuList().filter(function (s) { return s.status === 'Pending'; }); }
   function loadStudents(quiet) {
-    return api('adm_students').then(function (r) { if (r.ok) { state.stus = r; state.stusAt = Date.now(); state.stusFail = false; } else { state.stusFail = !state.stus; if (!quiet) failed(r); } });
+    return api('adm_students').then(function (r) { if (r.ok) { (r.students || []).forEach(function (s) { if (s.kelas0 === undefined) { s.kelas0 = s.kelas; s.kelas = kelasNow(s.kelas); } }); state.stus = r; state.stusAt = Date.now(); state.stusFail = false; } else { state.stusFail = !state.stus; if (!quiet) failed(r); } });
   }
   function money(n) { return n ? rm(n) : 'Belum ada yuran'; }
   function legWords(v, t) { return v || t ? [v || 'Belum ada van', t ? niceTime(t) : ''].filter(Boolean).join(' · ') : 'Tiada'; }
@@ -535,7 +535,7 @@
         (act ? '<span class="ad-edit">Ubah</span>' : '') + '</' + (act ? 'button' : 'div') + '>'; };
     var h = '<div class="sf-profile card"><div class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div><b style="font-size:17px">' + esc(s.name) + '</b><div class="sf-small" style="white-space:normal">' +
       esc(many ? [s.kelas, recs.length + ' sesi'].filter(Boolean).join(' · ') : [s.kelas, s.school, s.session].filter(Boolean).join(' · ')) + '</div>' + (many ? '' : '<div style="margin-top:6px">' + stuPill(s) + '</div>') + '</div></div>';
-    var age = ageOf(s.dob) || s.age, info = infoRow('Tarikh lahir', s.dob ? niceDay(s.dob) + (age ? ' · ' + age : '') : age) + infoRow('Alamat rumah', s.address, mapLink(s.address)) +
+    var info = infoRow('Alamat rumah', s.address, mapLink(s.address)) +
       infoRow('Kawasan', s.area) + infoRow('Catatan ibu bapa', s.notes) + (s.status === 'Pending' ? infoRow('Tarikh mula diminta', s.reqStart ? niceDay(s.reqStart) : '') : '');
     if (info) h += '<div class="sf-section">Maklumat pelajar</div><div class="sf-group card">' + info + '</div>';
     recs.forEach(function (r) {
@@ -560,8 +560,16 @@
     var who = s.father !== undefined || s.mother !== undefined ? line(s, 'Bapa', s.father || '-') + line(s, 'Ibu', s.mother || '-') : line(s, 'Nama', s.parent || '-');
     return h + '<div class="sf-section">Penjaga</div><div class="sf-group card">' + who + (s.phone ? infoRow('Telefon', '+' + s.phone) : '') + infoRow('Email', s.email) + fam + (many ? '' : line(s, 'ID pelajar', s.id)) + '</div>';
   }
+  // Class by school year (owner 31 Dec 2026): the class the parent registered is for the 2027 school year; each new school
+  // year moves it up one (Darjah 6 -> Tingkatan 1, "5 tahun" -> "6 tahun"), never by the child's birthday.
+  function kelasNow(k) {
+    var y = Math.max(new Date().getFullYear(), 2027) - 2027, m; if (!y || !k) return k;
+    if ((m = /^darjah\s*(\d)/i.exec(k))) { var n = +m[1] + y; return n <= 6 ? 'Darjah ' + n : n <= 11 ? 'Tingkatan ' + (n - 6) : 'Tamat sekolah'; }
+    if ((m = /^tingkatan\s*(\d)/i.exec(k))) { var f = +m[1] + y; return f <= 5 ? 'Tingkatan ' + f : 'Tamat sekolah'; }
+    if ((m = /^(\d)\s*tahun/i.exec(k))) { var a = +m[1] + y; return a <= 6 ? a + ' tahun' : 'Darjah ' + (a - 6); }
+    return k;
+  }
   // Tahap A (owner 31 Dec 2026): the details that were only in the sheet.
-  function ageOf(dob) { var p = String(dob || '').split('-'); if (p.length !== 3) return ''; var n = new Date(), a = n.getFullYear() - +p[0]; if (n.getMonth() + 1 < +p[1] || (n.getMonth() + 1 === +p[1] && n.getDate() < +p[2])) a--; return a >= 0 && a < 30 ? a + ' tahun' : ''; }
   function mapLink(addr) { return addr ? '<a class="ad-map press" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + I.pin + 'Buka peta</a>' : ''; }
   function infoRow(k, v, extra) { return v ? '<div class="sf-item tall"><span class="k"><span class="sf-small">' + esc(k) + '</span><span class="sf-name" style="white-space:normal">' + esc(v) + '</span>' + (extra || '') + '</span></div>' : ''; }
   function openStudent(id) { scrolls.push(app.scrollTop); state.stu = id; render('push'); app.scrollTop = 0; if (!stuOf(id)) loadStudents().then(function () { render(); }); }
@@ -994,7 +1002,7 @@
         .concat([{ id: 'STU-90', name: 'Umar Bin Contoh Baru', kelas: 'Darjah 1', school: 'SK Jalan 4', session: 'Petang', trip: 'PERGI SAHAJA', from: 'Rumah → Sekolah', to: '', parent: 'Hafiz Bin Contoh', phone: '60100000009', at: '2027-02-07T14:30', regFee: 'Dibayar', dup: '', status: 'Pending', fee: 0, vp: '', mp: '', vb: '', mb: '', start: '', sig: 'x' },
           { id: 'STU-92', name: 'Laila Binti Contoh Lama', kelas: 'Darjah 5', school: 'SRA Wardah Addin', session: 'Petang', trip: 'PERGI DAN BALIK', from: 'Sekolah → SRA', to: 'SRA → Rumah', parent: 'Nora Binti Contoh', phone: '60100000010', at: '2026-11-01T10:00', regFee: '', dup: '', status: 'Stop', fee: 60, vp: 'WAU', mp: '1:00 pm', vb: 'WAU', mb: '6:00 pm', start: '2027-01-04', sig: 'x' },
           { id: 'STU-91', name: 'Laila Binti Contoh Lama', kelas: 'Darjah 5', school: 'SK Jalan 3', session: 'Pagi', trip: 'BALIK SAHAJA', from: '', to: 'Sekolah → Rumah', parent: 'Nora Binti Contoh', phone: '60100000010', at: '2026-11-01T10:00', regFee: '', dup: '', status: 'Stop', fee: 90, vp: '', mp: '', vb: 'WKB 2924', mb: '1:30 pm', start: '2027-01-04', sig: 'x' }]);
-      S.forEach(function (x, i) { if (x.address === undefined) { x.address = 'No ' + (i + 3) + ', Jalan 3/6K, Seksyen 3, 43650 Bandar Baru Bangi'; x.area = 'Seksyen 3'; x.dob = '201' + (i % 9) + '-0' + (i % 9 + 1) + '-15'; x.email = 'contoh@example.com'; x.notes = i === 0 ? 'Anak alah kacang.' : ''; x.reqStart = '2027-01-04'; } });
+      S.forEach(function (x, i) { if (x.address === undefined) { x.address = 'No ' + (i + 3) + ', Jalan 3/6K, Seksyen 3, 43650 Bandar Baru Bangi'; x.area = 'Seksyen 3'; x.email = 'contoh@example.com'; x.notes = i === 0 ? 'Anak alah kacang.' : ''; x.reqStart = '2027-01-04'; } });
       if (action === 'adm_students') res = { ok: true, students: S, vans: ['WA 2438 U', 'BGL 6186', 'WKB 2924', 'MCN 8413'], pergi: ['6:30 am', '7:00 am', '11:30 am', '12:00 pm'], balik: ['1:00 pm', '1:30 pm', '6:00 pm', '6:40 pm'], next: '2027-03' };
       else {
         var one = S.filter(function (x) { return x.id === data.id; })[0], v = data.set;
