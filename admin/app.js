@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.6.0';
+  var VERSION = '2.6.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -36,6 +36,7 @@
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 2400); }
   function ic(p) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; }
   var I = {
+    wa: '<svg class="ic wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.8 14.04c-.24.69-1.42 1.32-1.96 1.37-.5.05-1.13.07-1.82-.11a16.6 16.6 0 0 1-1.65-.61c-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.02-2.42c.27-.29.58-.36.78-.36l.56.01c.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.37-.43.5-.14.14-.29.3-.13.59.17.29.74 1.22 1.59 1.97 1.09.97 2.01 1.27 2.3 1.42.29.14.46.12.63-.07.17-.19.72-.84.92-1.13.19-.29.38-.24.65-.14.27.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.69-.17 1.39z"/></svg>',   // the real WhatsApp logo (owner 31 Dec 2026)
     home: ic('<path d="M4 11l8-6 8 6"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>'), bill: ic('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
     act: ic('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'), user: ic('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
     search: ic('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'), back: ic('<path d="M15 5l-7 7 7 7"/>'), chev: ic('<path d="M9 5l7 7-7 7"/>'),
@@ -423,7 +424,7 @@
         (old.length ? '<div class="sf-alert" style="margin-top:12px">' + I.warn + '<span>Belum bayar juga: ' + esc(old.map(function (o) { return monthName(o.month); }).join(', ')) + '. Jumlah tunggakan ' + rm(old.reduce(function (a, o) { return a + o.amount; }, 0) + (b.status === 'due' ? b.amount : 0)) + '.</span></div>' : '') + '</div>';
     }
     h += '<div class="ad-acts">' + d.phones.map(function (p) {
-      return '<div class="ad-person"><b>' + esc(p.label) + '</b><a class="press" href="https://wa.me/' + esc(p.phone) + '" target="_blank" rel="noopener">' + I.chat + 'WhatsApp</a><a class="press" href="tel:+' + esc(p.phone) + '">' + I.phone + 'Telefon</a></div>'; }).join('') +
+      return '<div class="ad-person"><b>' + esc(p.label) + '</b><a class="press" href="https://wa.me/' + esc(p.phone) + '" target="_blank" rel="noopener">' + I.wa + 'WhatsApp</a><a class="press" href="tel:+' + esc(p.phone) + '">' + I.phone + 'Telefon</a></div>'; }).join('') +
       (b && b.url && b.status !== 'paid' ? '<button class="ad-copy press" data-copy="' + esc(b.url) + '">' + I.link + 'Salin pautan bayaran</button>' : '') + '</div>';
     var finfo = infoRow('Alamat', d.address, mapLink(d.address)) + infoRow('Email', d.email) + infoRow('ID keluarga', d.cid);
     // Parent page (owner 31 Dec 2026): the family's own private link to salut.my/anak.

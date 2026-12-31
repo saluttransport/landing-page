@@ -8,7 +8,7 @@
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /driver/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Driver';
-  var VERSION = '2.9.2';
+  var VERSION = '2.9.3';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -168,6 +168,7 @@
 
   // Icons drawn for this app (simple strokes).
   var I = {
+    wa: '<svg class="ic wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.8 14.04c-.24.69-1.42 1.32-1.96 1.37-.5.05-1.13.07-1.82-.11a16.6 16.6 0 0 1-1.65-.61c-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.02-2.42c.27-.29.58-.36.78-.36l.56.01c.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.37-.43.5-.14.14-.29.3-.13.59.17.29.74 1.22 1.59 1.97 1.09.97 2.01 1.27 2.3 1.42.29.14.46.12.63-.07.17-.19.72-.84.92-1.13.19-.29.38-.24.65-.14.27.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.69-.17 1.39z"/></svg>',   // the real WhatsApp logo (owner 31 Dec 2026)
     search: '<svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     kids: '<svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14.5 19a4 4 0 0 1 6.5-3"/></svg>',
     sun: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3v2M5.6 5.6l1.4 1.4M3 12h2M19 12h2M17 7l1.4-1.4"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M3 19h18"/></svg>',
@@ -927,7 +928,7 @@
     return '<div class="sf-people">' + s.phones.map(function (p, i) {
       var who = (s.phoneLabels || [])[i] || (i ? 'Penjaga 2' : 'Penjaga');
       return '<div class="sf-person"><b>' + esc(who) + '</b><a class="tel press" href="tel:+' + esc(p) + '" aria-label="Telefon ' + esc(who) + '">' + I.phone + 'Telefon</a>' +
-        '<a class="wa press" href="https://wa.me/' + esc(p) + '" target="_blank" rel="noopener" aria-label="WhatsApp ' + esc(who) + '">' + I.chat + 'WhatsApp</a></div>';
+        '<a class="wa press" href="https://wa.me/' + esc(p) + '" target="_blank" rel="noopener" aria-label="WhatsApp ' + esc(who) + '">' + I.wa + 'WhatsApp</a></div>';
     }).join('') + '</div>';
   }
 
