@@ -114,6 +114,12 @@
     var k = (/[#&]k=([^&]+)/.exec(location.hash) || [])[1] || '';
     try { k = decodeURIComponent(k); } catch (e) { k = ''; }
     if (!k) { try { k = localStorage.getItem(KEY + '-k') || ''; } catch (e) {} }   // opened from the home screen without the link
+    // Demo (owner 31 Dec 2026, to see the page on a phone): #k=demo shows an invented family. Nothing is fetched.
+    if (k === 'demo') return draw({ family: 'Ahmad Bin Contoh (contoh)', admin: ADMIN, kids: [
+      { name: 'Aisyah Binti Ahmad', kelas: 'Darjah 3', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: { van: 'WA 2438 U', time: '6:30 am', place: 'Rumah', driver: { name: 'Ummi', phone: ADMIN } },
+        balik: { van: 'MCN 8413', time: '1:30 pm', place: 'Transit Bangi Perdana', driver: { name: 'Iskandar', phone: ADMIN } } },
+      { name: 'Adam Bin Ahmad', kelas: 'Darjah 1', school: 'SK Jalan 3', session: 'Pagi', start: '2027-01-04', pergi: null,
+        balik: { van: 'BGL 6186', time: '1:00 pm', place: 'Rumah', driver: { name: 'Roslan', phone: ADMIN } }, special: 'Selasa & Rabu pergi 11:00 pagi' }] });
     if (!/^CUS-[\w-]{1,20}\.\d{1,4}\.[\w-]{22}$/.test(k)) return bad('Pautan ini tidak lengkap.');
     try { localStorage.setItem(KEY + '-k', k); var old = JSON.parse(localStorage.getItem(KEY + '-d') || 'null'); if (old && old.k === k) draw(old.d); } catch (e) {}
     fetch('/api/anak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: k }) })
