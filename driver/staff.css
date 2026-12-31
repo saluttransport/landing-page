@@ -372,3 +372,8 @@ html[data-text="xl"] #app.sf-main > * { zoom: 1.25; }
 
 /* The real WhatsApp logo on WhatsApp buttons (owner 31 Dec 2026) */
 svg.ic.wa { width: 22px; height: 22px; stroke: none; }
+
+/* Child photos (owner 31 Dec 2026): the face replaces the initials; the open row shows it big */
+.sf-av.has-face { background-size: cover; background-position: center; color: transparent; }
+.sf-av.has-face em { color: #fff; }
+.sf-facebig { width: 120px; height: 120px; border-radius: 50%; margin: 4px 0 10px; background: var(--chip) center / cover no-repeat; }
