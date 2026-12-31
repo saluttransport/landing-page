@@ -95,6 +95,13 @@
   document.addEventListener('focusout', function () { if (waiting) setTimeout(function () { if (waiting && !busy()) { last = 0; check(); } }, 500); });
   setTimeout(check, 4000);
 
+  // Tap the top bar = back to the top of the page (owner 31 Dec 2026: "like other apps"). iOS scrolls only the page itself
+  // when the status bar is tapped, and this app scrolls its middle part (so the tab bar stays put), so the top bar does it.
+  var topBar = document.querySelector('[data-top]'), main = document.getElementById('app');
+  if (topBar && main) topBar.addEventListener('click', function (e) {
+    if (e.target.closest('button, a, input, select, textarea, label')) return;
+    if (main.scrollTop > 0) main.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   function script(src) { var s = document.createElement('script'); s.src = src; document.body.appendChild(s); }
   if (side() === 'bil') {
     // The style and the screens load side by side (owner 24 Dec 2026: open faster); the screens wait only for the style.
