@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.7.0';
+  var VERSION = '2.7.1';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -431,7 +431,7 @@
     var finfo = infoRow('Alamat', d.address, mapLink(d.address)) + infoRow('Email', d.email) + infoRow('ID keluarga', d.cid);
     // Parent page (owner 31 Dec 2026): the family's own private link to salut.my/anak.
     if (d.parentLink) finfo += '<div class="sf-item tall"><span class="k"><span class="sf-small">Link van anak (untuk ibu bapa)</span><span class="sf-small" style="white-space:normal">Peribadi untuk keluarga ni sahaja</span>' +
-      '<span class="ad-linkbtns"><button class="ad-map press" data-plink>' + I.link + 'Salin link</button><button class="ad-map press" data-preset>Tukar link</button></span></span></div>';
+      '<span class="ad-linkbtns"><a class="ad-map press" href="' + esc(d.parentLink) + '" target="_blank" rel="noopener">Buka link</a><button class="ad-map press" data-plink>' + I.link + 'Salin link</button><button class="ad-map press" data-preset>Tukar link</button></span></span></div>';
     if (finfo) h += '<div class="sf-section">Maklumat keluarga</div><div class="sf-group card">' + finfo + '</div>';
     // Tahap 3 (owner 26 Dec 2026): rebuild or cancel this month's unpaid bill from the app.
     if (b && b.inv && b.status !== 'paid') h += '<div class="sf-section">Bil ' + esc(monthName(b.month)) + '</div><div class="sf-group card">' +
