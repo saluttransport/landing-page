@@ -6,8 +6,8 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.7.2';
-  var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
+  var VERSION = '2.7.3';
+  var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed', fams: 'salutAdmin.fams' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
   var SET = Object.assign({ text: 'normal', theme: 'auto', haptic: true, relock: 1, sound: true }, readJson(KEY.set) || {});
@@ -151,9 +151,26 @@
       if (!fresh && r.cached && r.age > 60) return loadFeed(true).then(function () { if (state.tab === 'feed' && !state.page && !document.querySelector('[data-sheet]')) render(); });
     });
   }
+  // Family page opens at once (owner 31 Dec 2026): the last copy of each family is kept on the phone and shown straight
+  // away, then the fresh copy from the server replaces it quietly. Opening the family already on screen (after Betulkan,
+  // Tunai, Hantar semula …) only refreshes it, keeping the scroll place.
+  var famCache = readJson(KEY.fams) || {};
+  function famKeep(cid, r) {
+    famCache[cid] = { t: Date.now(), d: r };
+    var ks = Object.keys(famCache).sort(function (a, b) { return famCache[b].t - famCache[a].t; });
+    ks.slice(200).forEach(function (k) { delete famCache[k]; });
+    try { saveJson(KEY.fams, famCache); } catch (e) { famCache = {}; try { localStorage.removeItem(KEY.fams); } catch (e2) { /* storage full */ } }
+  }
   function openFamily(cid) {
-    scrolls.push(app.scrollTop); state.fam = cid; state.famData = null; render('push'); app.scrollTop = 0;
-    api('adm_family', { cid: cid }).then(function (r) { if (state.fam !== cid) return; if (!r.ok) { failed(r); state.fam = null; } else state.famData = r; render(); });
+    var same = state.fam === cid && state.famData;
+    if (!same) { scrolls.push(app.scrollTop); state.fam = cid; state.famData = famCache[cid] ? famCache[cid].d : null; render('push'); app.scrollTop = 0; }
+    api('adm_family', { cid: cid }).then(function (r) {
+      if (r.ok) famKeep(cid, r);
+      if (state.fam !== cid) return;
+      if (!r.ok) { if (!state.famData) { failed(r); state.fam = null; render(); } return; }
+      state.famData = r; if (state.stu || document.querySelector('[data-sheet]')) return;
+      var y = app.scrollTop; render(); app.scrollTop = y;
+    });
   }
 
   // "Duit masuk" (owner 20 Dec 2026): a short sound of our own when a new payment shows up while the app is open.
@@ -315,7 +332,7 @@
   }
   function logout(msg, expired) {
     if (U) return U.out(expired);
-    [KEY.token, KEY.me, KEY.sum, KEY.lock, KEY.paid, KEY.st, KEY.msgs, KEY.stus, KEY.at, KEY.feed].forEach(function (k) { localStorage.removeItem(k); });
+    [KEY.token, KEY.me, KEY.sum, KEY.lock, KEY.paid, KEY.st, KEY.msgs, KEY.stus, KEY.at, KEY.feed, KEY.fams].forEach(function (k) { localStorage.removeItem(k); });
     state = { token: '', me: null, tab: 'home', month: '', sum: null, st: null, at: '', fam: null, famData: null, feed: null, msgs: null, q: '', f: 'all', page: '', busy: false, stu: '', stus: null, stusAt: 0, stusFail: false, sq: '', sf: 'active' };
     tabs.last = null; closeSheet(); renderLogin(msg);
   }
