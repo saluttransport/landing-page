@@ -91,3 +91,10 @@ button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .ad-load-t { font-weight: 600; font-size: 15px; color: var(--ink, inherit); text-align: center; }
 @keyframes ad-load-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ad-load svg { animation-duration: 2.4s; } .ad-load, .ad-load-box { transition: none; } }
+
+/* Tahap A (31 Dec 2026): map link under an address, remove button on an adjustment. */
+.ad-map { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-weight: 700; font-size: 14px; color: var(--teal); text-decoration: none; min-height: 32px; }
+.ad-map .ic { width: 16px; height: 16px; }
+.ad-del { flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.ad-del .ic { width: 18px; height: 18px; }
+.ad-del:active { background: var(--no-soft); color: var(--no); }
