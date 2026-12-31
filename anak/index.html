@@ -54,6 +54,14 @@
     .an-btns a svg { color: #16a34a; } .an-btns a + a svg { color: var(--blue); }
     .an-sep { border-top: 1px solid var(--line); margin-top: 16px; }
     .an-kid .an-note { margin: 12px 0 0; }
+    /* Tap a van photo for a big view (owner 31 Dec 2026). */
+    .an-van { cursor: zoom-in; }
+    .an-zoom { position: fixed; inset: 0; z-index: 100; background: rgba(5, 12, 18, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity .2s ease; }
+    .an-zoom.on { opacity: 1; }
+    .an-zoom img { max-width: 100%; max-height: 70vh; border-radius: 16px; object-fit: contain; }
+    .an-zoom b { color: #fff; font-family: Poppins, "Open Sans", Arial, sans-serif; font-size: 20px; margin-top: 14px; }
+    .an-zoom span { color: #a3b2be; font-size: 14px; margin-top: 4px; }
+    .an-zoom button { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 22px; cursor: pointer; }
     .sf-empty { padding: 26px 18px; text-align: center; }
     .sf-empty b { display: block; font-size: 18px; margin-bottom: 4px; }
     .an-foot { text-align: center; color: var(--faint); font-size: 12.5px; margin: 18px 8px 0; }
@@ -96,7 +104,7 @@
       var where = word === 'Pergi' ? (place ? 'Dari ' + place : 'Ke sekolah') : (place ? 'Ke ' + place : 'Dari sekolah'), d = l.driver;
       return '<div class="an-trip"><div class="k"><span class="an-pill ' + (word === 'Pergi' ? 'p' : 'b') + '">' + word.toUpperCase() + '</span>' +
           '<div class="an-big">' + esc(niceTime(l.time)) + '</div><div class="sf-small">' + esc(where) + '</div></div>' +
-          '<img class="an-van" src="/assets/van/' + slug(l.van) + '.webp" alt="Van ' + esc(l.van) + '" loading="lazy" onerror="this.outerHTML=\'<span class=an-ph>🚌</span>\'"></div>' +
+          '<img class="an-van" data-zoom="' + slug(l.van) + '" data-plate="' + esc(l.van) + '" data-driver="' + esc(d ? d.name : '') + '" src="/assets/van/' + slug(l.van) + '.webp" alt="Van ' + esc(l.van) + '" loading="lazy" onerror="this.outerHTML=\'<span class=an-ph>🚌</span>\'"></div>' +
         '<div class="an-who"><b>' + esc(l.van) + '</b> · ' + (d ? 'Pemandu ' + esc(d.name) : 'Pemandu akan dimaklumkan') + '</div>' +
         (d && d.phone ? btns(d.phone, 'Assalamualaikum, saya ibu/bapa ' + firstName(kid.name) + ' (Salut Transport).') : '');
     }
@@ -121,6 +129,15 @@
       h += '<div class="card an-kid"><div class="an-kname" style="font-size:16px">Yuran, pertukaran atau aduan</div><div class="sf-small">Hubungi admin Salut Transport</div>' + btns(d.admin || ADMIN) + '</div>' +
         '<div class="an-foot">Maklumat dikemas kini terus daripada sistem Salut Transport.<br>Pautan ini khas untuk keluarga anda. Jangan kongsi dengan orang yang tidak dikenali.</div>';
       main.innerHTML = h;
+      main.querySelectorAll('[data-zoom]').forEach(function (im) { im.onclick = function () { zoom(im.dataset.zoom, im.dataset.plate, im.dataset.driver); }; });
+    }
+    function zoom(s, plate, driver) {
+      var el = document.createElement('div'); el.className = 'an-zoom'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Gambar van ' + plate);
+      el.innerHTML = '<button aria-label="Tutup">✕</button><img src="/assets/van/' + s + '-besar.webp" alt="Van ' + esc(plate) + '" onerror="this.src=\'/assets/van/' + s + '.webp\'"><b>🚌 ' + esc(plate) + '</b>' + (driver ? '<span>Pemandu ' + esc(driver) + '</span>' : '');
+      var close = function () { el.classList.remove('on'); setTimeout(function () { el.remove(); }, 200); document.removeEventListener('keydown', esc1); };
+      var esc1 = function (e) { if (e.key === 'Escape') close(); };
+      el.onclick = close; document.addEventListener('keydown', esc1);
+      document.body.appendChild(el); requestAnimationFrame(function () { el.classList.add('on'); });
     }
     function bad(msg) {
       main.innerHTML = '<div class="card sf-empty" style="margin-top:8px"><b>' + esc(msg) + '</b><span class="sf-muted">Hubungi admin untuk dapatkan pautan baru.</span></div>' +
