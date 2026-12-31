@@ -245,7 +245,7 @@
   function header() {
     var sub = state.fam || state.stu || state.page === 'list' || state.page === 'photos' ? 'Kembali' : state.page === 'settings' ? 'Profil' : '';
     top.innerHTML = sub
-      ? '<div class="sf-nav"><div class="l"><button class="sf-navbtn" data-back>' + I.back + sub + '</button></div><h1>' + (state.stu ? 'Pelajar' : state.fam ? 'Keluarga' : state.page === 'list' ? 'Senarai' : state.page === 'photos' ? 'Gambar anak' : 'Tetapan') + '</h1><div class="r"></div></div>'
+      ? '<div class="sf-nav"><div class="l"><button class="sf-navbtn" data-back>' + I.back + sub + '</button></div><h1>' + (state.stu ? 'Pelajar' : state.fam ? 'Keluarga' : state.page === 'list' ? 'Senarai' : state.page === 'photos' ? 'Gambar baru' : 'Tetapan') + '</h1><div class="r"></div></div>'
       : '<div class="sf-bar">' + BRAND + (U ? U.chip('bil') : '<span class="sf-vanchip">' + I.user + 'Admin</span>') + '</div>';
     var b = top.querySelector('[data-back]'); if (b) b.onclick = function () {
       if (state.stu) state.stu = ''; else { state.fam = null; state.famData = null; state.page = ''; }
@@ -371,8 +371,8 @@
   function status() {
     var t = state.st; if (!t) return '';
     var r = t.reg, h = '', keys = Object.keys(WARN).filter(function (k) { return wCount(k); });
-    // Child photos waiting for the owner (31 Dec 2026): the driver sees a photo only after Lulus.
-    if (t.photos) h += '<div class="sf-group card" style="margin-top:12px"><button class="sf-item tall press" data-photos><span class="ad-ic blue">' + I.user + '</span><span class="k"><span class="sf-name">' + t.photos + ' gambar anak menunggu semakan</span><span class="sf-small">Dimuat naik oleh ibu bapa. Pemandu nampak selepas awak luluskan.</span></span><span class="chev">' + I.chev + '</span></button></div>';
+    // New child photos (31 Dec 2026): already the profile picture in this app and the driver's; the owner can check them.
+    if (t.photos) h += '<div class="sf-group card" style="margin-top:12px"><button class="sf-item tall press" data-photos><span class="ad-ic blue">' + I.user + '</span><span class="k"><span class="sf-name">' + t.photos + ' gambar baru dari ibu bapa</span><span class="sf-small">Dah keluar dalam app driver. Tekan untuk semak.</span></span><span class="chev">' + I.chev + '</span></button></div>';
     if (keys.length || t.warn.batch) h += '<div class="sf-section">Perlu perhatian sekarang</div><div class="sf-group card">' + (t.warn.batch ? '<button class="sf-item tall press" data-goto="feed"><span class="ad-ic no">' + I.warn + '</span><span class="k"><span class="sf-name">Larian bil 25hb tak siap</span><span class="sf-small">Sebahagian bil atau invois belum dibuat. Semak Aktiviti.</span></span><span class="chev">' + I.chev + '</span></button>' : '') +
       keys.map(function (k) { return '<button class="sf-item tall press" data-wlist="' + k + '"><span class="ad-ic ' + WARN[k][2] + '">' + I.warn + '</span><span class="k"><span class="sf-name" style="white-space:normal">' + wCount(k) + ' · ' + WARN[k][0] + '</span><span class="sf-small">' + WARN[k][1] + '</span></span><span class="chev">' + I.chev + '</span></button>'; }).join('') + '</div>';
     h += '<div class="sf-section">Pendaftaran</div><div class="ad-tiles"><button class="card ad-tile press" data-sgo="active"><b style="color:var(--ok)">' + r.active + '</b><span>Active</span></button>' +
@@ -543,6 +543,7 @@
       esc(many ? [s.kelas, recs.length + ' sesi'].filter(Boolean).join(' · ') : [s.kelas, s.school, s.session].filter(Boolean).join(' · ')) + '</div>' + (many ? '' : '<div style="margin-top:6px">' + stuPill(s) + '</div>') + '</div></div>';
     var info = infoRow('Alamat rumah', s.address, mapLink(s.address)) +
       infoRow('Kawasan', s.area) + infoRow('Catatan ibu bapa', s.notes) + (s.status === 'Pending' ? infoRow('Tarikh mula diminta', s.reqStart ? niceDay(s.reqStart) : '') : '');
+    h += '<button class="sf-textbtn ad-reject" data-photodel="' + esc(s.id) + '" hidden style="margin:2px 0 0">Padam gambar profil</button>';
     if (info) h += '<div class="sf-section">Maklumat pelajar</div><div class="sf-group card">' + info + '</div>';
     recs.forEach(function (r) {
       var can = r.status === 'Active' || r.status === 'Stop', title = many ? esc([r.session ? 'Sesi ' + String(r.session).toLowerCase() : '', r.school].filter(Boolean).join(' · ')) + ' ' + stuPill(r) : '';
@@ -582,27 +583,29 @@
   var PHOTO = {};   // approved photos already fetched, by pupil ID (kept in memory only)
   function photos() {
     var L = state.photoList; if (!L) { api('adm_photos').then(function (r) { if (!r.ok) return failed(r); state.photoList = r.photos; render(); }); return skeleton(); }
-    var h = '<div class="sf-muted" style="margin:2px 2px 10px">' + (L.length ? L.length + ' gambar menunggu semakan' : 'Tiada gambar menunggu') + '</div>';
-    if (!L.length) return h + '<div class="sf-empty card"><b>Semua dah disemak</b>Gambar baru dari ibu bapa akan muncul di sini.</div>';
+    var h = '<div class="sf-muted" style="margin:2px 2px 10px">' + (L.length ? L.length + ' gambar baru belum ditengok' : 'Tiada gambar baru') + '</div>';
+    if (!L.length) return h + '<div class="sf-empty card"><b>Semua dah ditengok</b>Gambar baru dari ibu bapa akan muncul di sini.</div>';
     return h + L.map(function (x, i) {
       return '<div class="card ad-photo"><div class="ad-photo-img" style="background-image:url(' + x.img + ')"></div><div class="sf-name" style="white-space:normal;text-align:center">' + esc(x.name) + '</div>' +
-        '<div class="sf-small" style="text-align:center">' + esc([x.parent, when(x.at)].filter(Boolean).join(' · ')) + (x.old ? '<br>Akan ganti gambar yang dah diluluskan' : '') + '</div>' +
-        '<div class="sf-sheet-btns"><button class="sf-sbtn danger press" data-prev-no="' + i + '">Tolak</button><button class="sf-sbtn main press" data-prev-ok="' + i + '">Lulus</button></div></div>'; }).join('') +
-      '<div class="sf-muted" style="margin:10px 4px">Lulus hanya jika gambar ialah muka budak tu, jelas dan sesuai. Gambar yang ditolak dipadam terus.</div>';
+        '<div class="sf-small" style="text-align:center">' + esc([x.parent, when(x.at)].filter(Boolean).join(' · ')) + '' + '</div>' +
+        '<div class="sf-sheet-btns"><button class="sf-sbtn danger press" data-prev-no="' + i + '">Padam</button><button class="sf-sbtn main press" data-prev-ok="' + i + '">OK</button></div></div>'; }).join('') +
+      '<div class="sf-muted" style="margin:10px 4px">Gambar ni dah jadi gambar profil dalam app awak dan app driver. Tekan OK kalau gambar betul. Padam kalau bukan muka budak tu atau tak sesuai.</div>';
   }
   function photoReview(i, yes) {
     var x = state.photoList[i]; if (!x) return;
-    loadOn(yes ? 'Meluluskan…' : 'Menolak…');
+    if (!yes && !confirm('Padam gambar ' + x.name + '? Gambar akan hilang dari app driver.')) return;
+    loadOn(yes ? 'Menyimpan…' : 'Memadam…');
     api('adm_photo_review', { row: x.row, id: x.id, ok: yes }).then(function (r) {
       loadOff();
-      if (r.ok) { state.photoList = r.photos; if (state.st) state.st.photos = r.photos.length; if (yes) PHOTO[x.id] = x.img; toast(yes ? 'Gambar diluluskan' : 'Gambar ditolak'); render(); return; }
+      if (r.ok) { state.photoList = r.photos; if (state.st) state.st.photos = r.photos.length; if (!yes) PHOTO[x.id] = ''; toast(yes ? 'Gambar ditanda OK' : 'Gambar dipadam'); render(); return; }
       if (r.error === 'CHANGED') { state.photoList = null; toast('Senarai dah berubah. Dimuat semula.'); render(); return; }
       failed(r);
     });
   }
   function photoFill() {   // the approved photo on the pupil page, fetched once
     var el = app.querySelector('[data-stuphoto]'); if (!el) return; var id = el.dataset.stuphoto;
-    var put = function (img) { if (img && el.isConnected) { el.innerHTML = ''; el.style.backgroundImage = 'url(' + img + ')'; el.classList.add('has-photo'); } };
+    var put = function (img) { if (img && el.isConnected) { el.innerHTML = ''; el.style.backgroundImage = 'url(' + img + ')'; el.classList.add('has-photo');
+      var b = app.querySelector('[data-photodel]'); if (b) b.hidden = false; } };
     if (PHOTO[id] !== undefined) return put(PHOTO[id]);
     api('adm_photo', { id: id }).then(function (r) { if (r.ok) { PHOTO[id] = r.img || ''; put(PHOTO[id]); } });
   }
@@ -953,6 +956,10 @@
     app.querySelectorAll('[data-prev-ok]').forEach(function (b) { b.onclick = function () { photoReview(+b.dataset.prevOk, true); }; });
     app.querySelectorAll('[data-prev-no]').forEach(function (b) { b.onclick = function () { photoReview(+b.dataset.prevNo, false); }; });
     if (state.stu) photoFill();
+    var pd = app.querySelector('[data-photodel]'); if (pd) pd.onclick = function () {
+      var id = pd.dataset.photodel; if (!confirm('Padam gambar pelajar ini? Gambar akan hilang dari app driver.')) return;
+      loadOn('Memadam…'); api('adm_photo_del', { id: id }).then(function (r) { loadOff(); if (!r.ok) return failed(r); PHOTO[id] = ''; toast('Gambar dipadam'); render(); });
+    };
     var pl = app.querySelector('[data-plink]'); if (pl) pl.onclick = function () { var u = state.famData.parentLink; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Link disalin'); }, function () { prompt('Salin link ni:', u); }); };
     var pr = app.querySelector('[data-preset]'); if (pr) pr.onclick = linkReset;
     app.querySelectorAll('[data-pdel]').forEach(function (b) { b.onclick = function () { pelDel(+b.dataset.pdel); }; });
@@ -1035,9 +1042,10 @@
       else db.pel[data.cid] = L.filter(function (x) { return x.row !== data.row; });
       res = { ok: true, pelarasan: db.pel[data.cid].slice().sort(function (a, b) { return a.month.localeCompare(b.month); }) }; }
     else if (action === 'adm_link_reset') { (db.lv = db.lv || {})[data.cid] = (db.lv[data.cid] || 1) + 1; res = { ok: true, parentLink: 'https://salut.my/anak/#k=' + data.cid + '.' + db.lv[data.cid] + '.demoDEMOdemoDEMOdemo12' }; }
-    else if (action === 'adm_photos') res = { ok: true, photos: (db.ph === undefined ? 1 : db.ph) ? [{ row: 2, id: 'STU-0', cid: 'CUS-0', img: '/assets/logo-128.png', at: '2027-02-08T09:00', name: 'Adam Bin Contoh', parent: 'Azman Bin Contoh', old: false }] : [] };
+    else if (action === 'adm_photos') res = { ok: true, photos: (db.ph === undefined ? 1 : db.ph) ? [{ row: 2, id: 'STU-0', cid: 'CUS-0', img: '/assets/logo-128.png', at: '2027-02-08T09:00', name: 'Adam Bin Contoh', parent: 'Azman Bin Contoh' }] : [] };
     else if (action === 'adm_photo_review') { db.ph = 0; res = { ok: true, photos: [] }; }
     else if (action === 'adm_photo') res = { ok: true, img: '' };
+    else if (action === 'adm_photo_del') res = { ok: true };
     else if (action === 'adm_seen') { db.msgs = db.msgs.filter(function (m) { return m.key !== data.key; }); res = { ok: true }; }
     else if (action === 'adm_push') res = { ok: true };
     else if (action === 'adm_status') res = { ok: true, today: '2027-02-08', month: '2027-02',

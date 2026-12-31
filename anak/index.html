@@ -138,7 +138,7 @@
         h += '<div class="card an-kid"><div class="an-head"><button class="an-face press" data-face="' + esc(k.id || '') + '" aria-label="Gambar ' + esc(firstName(k.name)) + '" style="background:' + avColor(k.name) + '">' +
           (photo ? '<img src="' + photo.photo + '" alt="">' : esc(initials(k.name))) + '<i aria-hidden="true">📷</i></button>' +
           '<div><div class="an-kname">' + esc(firstName(k.name)) + '</div><div class="sf-small">' + esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + '</div>' +
-          (photo && photo.photoStatus === 'Menunggu' ? '<span class="an-wait">Gambar menunggu semakan admin</span>' : '') + '</div></div>' + legs.join('<div class="an-sep"></div>') + '</div>';
+          (photo ? '' : '<span class="an-wait">Tekan bulatan untuk letak gambar</span>') + '</div></div>' + legs.join('<div class="an-sep"></div>') + '</div>';
       });
       h += '<div class="card an-kid"><div class="an-kname" style="font-size:16px">Yuran, pertukaran atau aduan</div><div class="sf-small">Hubungi admin Salut Transport</div>' + btns(d.admin || ADMIN) + '</div>' +
         '<div class="an-foot">Maklumat dikemas kini terus daripada sistem Salut Transport.<br>Pautan ini khas untuk keluarga anda. Jangan kongsi dengan orang yang tidak dikenali.</div>';
@@ -172,7 +172,7 @@
         '<label class="an-pick press">📷 ' + (has ? 'Tukar gambar' : 'Ambil / pilih gambar') + '<input type="file" accept="image/*" data-file hidden></label>' +
         '<label class="an-consent"><input type="checkbox" data-ok><span>Saya ibu/bapa/penjaga ' + esc(name) + ' dan saya benarkan gambar ini digunakan oleh pemandu dan admin Salut Transport untuk mengecam anak saya.</span></label>' +
         '<div class="sf-error" data-err hidden></div><div class="sf-sheet-btns"><button class="sf-sbtn ' + (has ? 'danger' : 'sec') + '" data-b0>' + (has ? 'Padam gambar' : 'Batal') + '</button><button class="sf-sbtn main" data-b1>Hantar</button></div>' +
-        '<div class="sf-small" style="margin-top:12px;text-align:center">Admin akan semak dahulu sebelum gambar dihantar kepada pemandu.</div>');
+        '<div class="sf-small" style="margin-top:12px;text-align:center">Gambar terus dipaparkan kepada pemandu van anak anda dan admin Salut Transport sahaja.</div>');
       var err = function (m) { var e = el.querySelector('[data-err]'); e.textContent = m; e.hidden = !m; };
       el.querySelector('[data-file]').onchange = function (e) {
         var f = e.target.files && e.target.files[0]; if (!f) return; err('');
