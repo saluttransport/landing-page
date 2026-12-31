@@ -145,7 +145,8 @@ function validateChild(input: Input, n: number) {
   const routeValues = tripType === "PERGI DAN BALIK"
     ? [pergiPickupPoint, pergiDropoffPoint, balikPickupPoint, balikDropoffPoint]
     : [pickupPoint, dropoffPoint];
-  if (routeValues.some((value) => !ROUTE_POINTS.has(value))) throw new Error(`INVALID:${field("pilihanPerjalanan")}`);
+  // Pickup and drop-off may also be a school by name (31 Dec 2026), e.g. "SK Jalan 4".
+  if (routeValues.some((value) => !ROUTE_POINTS.has(value) && !SCHOOLS.has(value))) throw new Error(`INVALID:${field("pilihanPerjalanan")}`);
 
   return {
     studentName, dateOfBirth, clientAge: 2027 - birthYear, schoolLevel2027, gender, school, schoolSession, tripType,
