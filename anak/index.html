@@ -138,7 +138,7 @@
         });
         var photo = recs.filter(function (r) { return r.photo; })[0];
         h += '<div class="card an-kid"><div class="an-head"><button class="an-face press" data-face="' + esc(k.id || '') + '" aria-label="Gambar ' + esc(firstName(k.name)) + '" style="background:' + avColor(k.name) + '">' +
-          (photo ? '<img src="' + photo.photo + '" alt="">' : esc(initials(k.name))) + '<i aria-hidden="true">' + (photo ? IC_CAM : IC_PLUS) + '</i></button>' +
+          (photo ? '<img src="' + photo.photo + '" alt="">' : esc(initials(k.name))) + '<i aria-hidden="true">' + IC_CAM + '</i></button>' +
           '<div><div class="an-kname">' + esc(firstName(k.name)) + '</div><div class="sf-small">' + esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + '</div>' +
           (photo ? '' : '<span class="an-wait">Tekan bulatan untuk letak gambar</span>') + '</div></div>' + legs.join('<div class="an-sep"></div>') + '</div>';
       });
@@ -167,8 +167,8 @@
     function send(body) { return fetch('/api/anak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'NETWORK' }; }); }
     var FERR = { NO_CONSENT: 'Sila tandakan kebenaran dahulu.', BAD_PHOTO: 'Gambar tak dapat dibaca. Cuba gambar lain.', TOO_LARGE: 'Gambar terlalu besar. Cuba gambar lain.', NOT_YOUR_CHILD: 'Anak ini tiada dalam keluarga anda.', BAD_LINK: 'Pautan ini tidak sah atau sudah ditukar.', NETWORK: 'Tiada sambungan internet.' };
     var IC_PLUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
-    var IC_CAM = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3.2l1.8-2.6h6l1.8 2.6H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>';
-    var IC_CAM_BIG = IC_CAM.replace('width="14" height="14"', 'width="20" height="20"');
+    var IC_CAM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3.2l1.8-2.6h6l1.8 2.6H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>';
+    var IC_CAM_BIG = IC_CAM.replace('width="16" height="16"', 'width="20" height="20"');
     var IC_PERSON = '<svg viewBox="0 0 24 24" width="64" height="64" fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.6 21.5a8.4 8.4 0 0 1 16.8 0z"/></svg>';
     function facePick(kid, d) {
       if (k === 'demo') return alert('Ini page contoh. Dalam pautan keluarga sebenar, ibu bapa boleh muat naik gambar anak di sini.');
