@@ -65,9 +65,11 @@
     .an-zoom button { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 22px; cursor: pointer; }
     /* Child photo (owner 31 Dec 2026): tap the round picture to add the child's face; the admin approves it first. */
     .an-head { display: flex; align-items: center; gap: 12px; }
-    .an-face { position: relative; width: 58px; height: 58px; border-radius: 50%; flex: none; border: 0; padding: 0; cursor: pointer; color: #fff; font-weight: 800; font-size: 19px; display: grid; place-items: center; overflow: visible; }
+    .an-face { position: relative; width: 64px; height: 64px; border-radius: 50%; flex: none; border: 0; padding: 0; cursor: pointer; color: #fff; font-weight: 800; font-size: 19px; display: grid; place-items: center; overflow: visible; }
     .an-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-    .an-face i { position: absolute; right: -3px; bottom: -3px; width: 24px; height: 24px; border-radius: 50%; background: var(--yellow); color: var(--navy); display: grid; place-items: center; font-style: normal; font-size: 13px; border: 2px solid var(--card); }
+    .an-face i { position: absolute; right: -4px; bottom: -4px; width: 28px; height: 28px; border-radius: 50%; background: var(--yellow); color: var(--navy); display: grid; place-items: center; font-style: normal; border: 3px solid var(--card); box-sizing: border-box; }
+    .an-face i svg, .an-pick svg { display: block; }
+    .an-prev svg { opacity: .45; }
     .an-wait { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--amber-soft); color: #8a5a00; }
     .an-prev { width: 160px; height: 160px; border-radius: 50%; margin: 6px auto 12px; background: var(--chip) center / cover no-repeat; display: grid; place-items: center; font-size: 64px; }
     .an-pick { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border-radius: 14px; background: var(--card); color: var(--ink); font-weight: 700; font-size: 15px; cursor: pointer; box-shadow: var(--shadow); }
@@ -136,7 +138,7 @@
         });
         var photo = recs.filter(function (r) { return r.photo; })[0];
         h += '<div class="card an-kid"><div class="an-head"><button class="an-face press" data-face="' + esc(k.id || '') + '" aria-label="Gambar ' + esc(firstName(k.name)) + '" style="background:' + avColor(k.name) + '">' +
-          (photo ? '<img src="' + photo.photo + '" alt="">' : esc(initials(k.name))) + '<i aria-hidden="true">📷</i></button>' +
+          (photo ? '<img src="' + photo.photo + '" alt="">' : esc(initials(k.name))) + '<i aria-hidden="true">' + (photo ? IC_CAM : IC_PLUS) + '</i></button>' +
           '<div><div class="an-kname">' + esc(firstName(k.name)) + '</div><div class="sf-small">' + esc([k.kelas, many ? '' : k.school].filter(Boolean).join(' · ')) + '</div>' +
           (photo ? '' : '<span class="an-wait">Tekan bulatan untuk letak gambar</span>') + '</div></div>' + legs.join('<div class="an-sep"></div>') + '</div>';
       });
@@ -164,12 +166,16 @@
       el.addEventListener('click', function (e) { if (e.target === el) el.remove(); }); document.body.appendChild(el); return el; }
     function send(body) { return fetch('/api/anak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'NETWORK' }; }); }
     var FERR = { NO_CONSENT: 'Sila tandakan kebenaran dahulu.', BAD_PHOTO: 'Gambar tak dapat dibaca. Cuba gambar lain.', TOO_LARGE: 'Gambar terlalu besar. Cuba gambar lain.', NOT_YOUR_CHILD: 'Anak ini tiada dalam keluarga anda.', BAD_LINK: 'Pautan ini tidak sah atau sudah ditukar.', NETWORK: 'Tiada sambungan internet.' };
+    var IC_PLUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+    var IC_CAM = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3.2l1.8-2.6h6l1.8 2.6H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>';
+    var IC_CAM_BIG = IC_CAM.replace('width="14" height="14"', 'width="20" height="20"');
+    var IC_PERSON = '<svg viewBox="0 0 24 24" width="64" height="64" fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.6 21.5a8.4 8.4 0 0 1 16.8 0z"/></svg>';
     function facePick(kid, d) {
       if (k === 'demo') return alert('Ini page contoh. Dalam pautan keluarga sebenar, ibu bapa boleh muat naik gambar anak di sini.');
       var has = !!kid.photo, img = '', name = firstName(kid.name);
       var el = sheet('<h2>Gambar ' + esc(name) + '</h2><div class="sf-muted" style="margin:0 0 6px">Supaya pemandu dapat mengecam ' + esc(name) + '. Gambar muka sahaja, jelas dan terang.</div>' +
-        '<div class="an-prev" data-prev role="img" aria-label="Gambar ' + esc(name) + '" style="' + (kid.photo ? 'background-image:url(' + kid.photo + ')' : '') + '">' + (kid.photo ? '' : '👤') + '</div>' +
-        '<label class="an-pick press">📷 ' + (has ? 'Tukar gambar' : 'Ambil / pilih gambar') + '<input type="file" accept="image/*" data-file hidden></label>' +
+        '<div class="an-prev" data-prev role="img" aria-label="Gambar ' + esc(name) + '" style="' + (kid.photo ? 'background-image:url(' + kid.photo + ')' : '') + '">' + (kid.photo ? '' : IC_PERSON) + '</div>' +
+        '<label class="an-pick press">' + IC_CAM_BIG + ' ' + (has ? 'Tukar gambar' : 'Ambil / pilih gambar') + '<input type="file" accept="image/*" data-file hidden></label>' +
         '<label class="an-consent"><input type="checkbox" data-ok><span>Saya ibu/bapa/penjaga ' + esc(name) + ' dan saya benarkan gambar ini digunakan oleh pemandu dan admin Salut Transport untuk mengecam anak saya.</span></label>' +
         '<div class="sf-error" data-err hidden></div><div class="sf-sheet-btns"><button class="sf-sbtn ' + (has ? 'danger' : 'sec') + '" data-b0>' + (has ? 'Padam gambar' : 'Batal') + '</button><button class="sf-sbtn main" data-b1>Hantar</button></div>' +
         '<div class="sf-small" style="margin-top:12px;text-align:center">Gambar terus dipaparkan kepada pemandu van anak anda dan admin Salut Transport sahaja.</div>');
