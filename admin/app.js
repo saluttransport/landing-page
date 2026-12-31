@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.7.1';
+  var VERSION = '2.7.2';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -502,10 +502,16 @@
   function stuKey(s) { return String(s.name || '').trim().toLowerCase().replace(/\s+/g, ' ') + '|' + (s.phone || String(s.parent || '').trim().toLowerCase()); }
   function twinsOf(s) { var k = stuKey(s); return stuList().filter(function (x) { return stuKey(x) === k; }).sort(function (a, b) { return String(a.session || '').localeCompare(String(b.session || '')) || a.id.localeCompare(b.id); }); }
   function inTab(s, want) { return s.status === want || (want === 'Stop' && s.status === 'Hold'); }
+  // Search by keyword (owner 31 Dec 2026): name, parents, ID, school, class, session, address, area, van and pickup/drop points,
+  // so "SK Jalan 3", "ABIM", "Seksyen 7" or "WKB" all work.
+  function stuHay(s) {
+    return [s.name, s.parent, s.father, s.mother, s.id, s.cid, s.school, s.kelas, s.session, s.address, s.area, s.vp, s.vb, s.from, s.to, s.trip]
+      .filter(Boolean).join(' | ').toLowerCase().replace(/\s+/g, ' ');
+  }
   function stuShown() {
-    var q = state.sq.trim().toLowerCase(), want = { active: 'Active', pending: 'Pending', stop: 'Stop' }[state.sf], seen = {}, out = [];
+    var q = state.sq.trim().toLowerCase().replace(/\s+/g, ' '), want = { active: 'Active', pending: 'Pending', stop: 'Stop' }[state.sf], seen = {}, out = [];
     // Hold pupils were in no tab at all (owner 26 Dec 2026): they show under Berhenti with their own Hold label.
-    stuList().filter(function (s) { return inTab(s, want) && (!q || (s.name + ' ' + s.parent + ' ' + s.id + ' ' + s.school).toLowerCase().indexOf(q) >= 0); }).forEach(function (s) {
+    stuList().filter(function (s) { return inTab(s, want) && (!q || stuHay(s).indexOf(q) >= 0); }).forEach(function (s) {
       var k = stuKey(s); if (seen[k]) { seen[k].recs.push(s); return; }
       seen[k] = { first: s, recs: [s] }; out.push(seen[k]);
     });
@@ -517,17 +523,17 @@
   }
   function stuListHtml() {
     var l = stuShown(), cut = l.slice(0, 60), none = state.sf === 'pending' && !state.sq;
-    if (!l.length) return '<div class="sf-empty card"><b>' + (none ? 'Tiada pendaftaran menunggu' : 'Tiada pelajar dijumpai') + '</b>' + (none ? 'Pendaftaran baru akan keluar di sini.' : 'Cuba nama lain atau tukar tapisan.') + '</div>';
-    return '<div class="sf-list card">' + cut.map(function (s) {
+    if (!l.length) return '<div class="sf-empty card"><b>' + (none ? 'Tiada pendaftaran menunggu' : 'Tiada pelajar dijumpai') + '</b>' + (none ? 'Pendaftaran baru akan keluar di sini.' : 'Cuba perkataan lain atau tukar tapisan.') + '</div>';
+    return (state.sq.trim() ? '<div class="sf-muted" style="margin:2px 4px 8px">' + l.length + ' pelajar dijumpai</div>' : '') + '<div class="sf-list card">' + cut.map(function (s) {
       return '<button class="sf-row press ad-row" data-stu="' + esc(s.id) + '"><span class="sf-av" style="background:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</span><span class="sf-rmain"><span class="sf-name">' + esc(s.name) + '</span>' +
         '<span class="sf-small">' + esc([s.kelas, s.school, s.recs && s.recs.length > 1 ? s.recs.length + ' sesi' : ''].filter(Boolean).join(' · ')) + '</span></span><span class="ad-right"><span class="ad-rm">' + (s.fee ? rm(s.fee) : '-') + '</span>' + stuPill(s) + '</span></button>'; }).join('') + '</div>' +
-      (l.length > cut.length ? '<div class="sf-muted" style="text-align:center;margin:10px 0">' + (l.length - cut.length) + ' lagi. Taip nama untuk cari.</div>' : '');
+      (l.length > cut.length ? '<div class="sf-muted" style="text-align:center;margin:10px 0">' + (l.length - cut.length) + ' lagi. Taip untuk cari.</div>' : '');
   }
   function students() {
     var head = '<div class="sf-muted" style="margin:4px 2px 0">' + esc(todayText()) + '</div><h1 class="sf-large">Pelajar</h1>';
     if (!state.stus) return head + '<div class="sf-sub">Memuat senarai…</div>' + (state.stusFail ? '<div class="sf-empty card"><b>Senarai tidak dapat dimuat</b>Semak internet, kemudian tekan tab Pelajar sekali lagi.</div>' : skeleton());
     var n = function (x) { var k = {}; stuList().forEach(function (s) { if (inTab(s, x)) k[stuKey(s)] = 1; }); return Object.keys(k).length; };
-    return head + '<div class="sf-sub">' + n('Active') + ' pelajar Active</div><div class="sf-search">' + I.search + '<input class="sf-input" type="search" data-sq placeholder="Nama anak, penjaga atau ID" aria-label="Cari pelajar" value="' + esc(state.sq) + '" autocomplete="off">' +
+    return head + '<div class="sf-sub">' + n('Active') + ' pelajar Active</div><div class="sf-search">' + I.search + '<input class="sf-input" type="search" data-sq placeholder="Nama, sekolah, kawasan atau van" aria-label="Cari pelajar" value="' + esc(state.sq) + '" autocomplete="off">' +
       '<button type="button" class="sf-clear" data-sclear aria-label="Padam carian"' + (state.sq ? '' : ' hidden') + '><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></div>' +
       '<div class="ad-chips">' + [['active', 'Active', n('Active')], ['pending', 'Menunggu', n('Pending')], ['stop', 'Berhenti', n('Stop')]].map(function (c) {
         return '<button class="ad-chip' + (state.sf === c[0] ? ' on' : '') + '" data-schip="' + c[0] + '">' + c[1] + ' ' + c[2] + '</button>'; }).join('') + '</div><div data-slist>' + stuListHtml() + '</div>';
