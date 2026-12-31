@@ -8,7 +8,7 @@
   var KEY_TOKEN = 'salutStaff.token', KEY_DRIVER = 'salutStaff.driver', KEY_DATA = 'salutStaff.today', KEY_VANS = 'salutStaff.vans', KEY_QUEUE = 'salutStaff.queue';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /driver/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Driver';
-  var VERSION = '2.10.0';
+  var VERSION = '2.10.1';
   var OFFICE_PHONE = '60123539977';
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), tabbar = document.querySelector('[data-tabbar]');
   var toastEl = document.querySelector('[data-toast]'), netEl = document.querySelector('[data-net]');
@@ -558,7 +558,7 @@
     var d = state.students;
     app.innerHTML = '<div class="' + cls + '"><div class="sf-muted" style="margin:4px 2px 0">' + esc(niceDate(d.date)) + '</div><h1 class="sf-large">Pelajar</h1>' +
       '<div class="sf-sub">' + d.students.length + ' pelajar Active ada van</div>' +
-      '<div class="sf-search">' + I.search + '<input class="sf-input" data-q type="search" placeholder="Cari nama, ID atau sekolah" value="' + esc(state.q) + '" autocomplete="off"><button type="button" class="sf-clear" data-clear aria-label="Padam carian"' + (state.q ? '' : ' hidden') + '><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></div><div data-list></div></div>';
+      '<div class="sf-search">' + I.search + '<input class="sf-input" data-q type="search" placeholder="Nama, sekolah, kawasan atau van" value="' + esc(state.q) + '" autocomplete="off"><button type="button" class="sf-clear" data-clear aria-label="Padam carian"' + (state.q ? '' : ' hidden') + '><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></div><div data-list></div></div>';
     var q = app.querySelector('[data-q]');
     var clr = app.querySelector('[data-clear]');
     q.oninput = function () { state.q = q.value; clr.hidden = !q.value; drawStudents(); };
@@ -573,10 +573,13 @@
   }
   function drawStudents() {
     var box = app.querySelector('[data-list]'); if (!box) return;
-    var q = state.q.trim().toLowerCase(), list = state.students.students.filter(function (x) { return !q || (x.name + ' ' + x.id + ' ' + x.school).toLowerCase().indexOf(q) >= 0; });
+    // Keyword search (owner 31 Dec 2026): name, ID, class, school, parent, area, van, time and pickup/drop points.
+    var hay = function (x) { return [x.name, x.id, x.kelas, x.school, x.parent, x.area].concat((x.legs || []).map(function (l) { return [l.leg, l.van, l.time, niceTime(l.time), l.from, l.to].join(' '); }))
+      .filter(Boolean).join(' | ').toLowerCase().replace(/\s+/g, ' '); };
+    var q = state.q.trim().toLowerCase().replace(/\s+/g, ' '), list = state.students.students.filter(function (x) { return !q || hay(x).indexOf(q) >= 0; });
     if (!list.length) { box.innerHTML = '<div class="sf-empty card">Tiada pelajar dijumpai.</div>'; return; }
     var shown = list.slice(0, 60);
-    box.innerHTML = '<div class="sf-list card">' + shown.map(function (x) {
+    box.innerHTML = (q ? '<div class="sf-muted" style="margin:2px 4px 8px">' + list.length + ' pelajar dijumpai</div>' : '') + '<div class="sf-list card">' + shown.map(function (x) {
       var open = state.openStu === x.id;
       var pills = x.legs.map(function (l) { var t = legText(l); return '<span class="sf-pill ' + t.cls + '">' + (l.leg === 'Pergi' ? 'Pergi' : 'Balik') + ': ' + esc(t.st) + '</span>'; }).join('');
       var row = '<div class="sf-row' + (open ? ' is-open' : '') + '" data-stu="' + esc(x.id) + '"><div class="sf-av" data-face="' + esc(x.id) + '" style="background-color:' + avColor(x.id) + '">' + esc(initials(x.name)) + '</div>' +
@@ -584,7 +587,7 @@
       if (!open) return row;
       return row + '<div class="sf-detail"><div class="sf-facebig" data-face="' + esc(x.id) + '" data-big hidden></div>' + x.legs.map(function (l) { return '<div class="sf-small" style="white-space:normal;margin-top:4px"><b>' + (l.leg === 'Pergi' ? 'Pergi ' : 'Balik ') + esc(niceTime(l.time)) + '</b> · Van ' + esc(l.van) + ' · ' + esc(l.from) + ' → ' + esc(l.to) + '</div>'; }).join('') +
         '<div class="sf-small" style="margin-top:4px">' + esc(x.id) + (x.area ? ' · ' + esc(x.area) : '') + '</div>' + contact(x) + '</div>';
-    }).join('') + '</div>' + (list.length > shown.length ? '<div class="sf-muted" style="text-align:center;margin:10px 0">' + (list.length - shown.length) + ' lagi. Taip nama untuk cari.</div>' : '');
+    }).join('') + '</div>' + (list.length > shown.length ? '<div class="sf-muted" style="text-align:center;margin:10px 0">' + (list.length - shown.length) + ' lagi. Taip untuk cari.</div>' : '');
     box.querySelectorAll('[data-stu]').forEach(function (r) { r.onclick = function () { buzz(); var id = r.getAttribute('data-stu'); state.openStu = state.openStu === id ? '' : id; drawStudents(); }; });
     fillFaces();
   }
