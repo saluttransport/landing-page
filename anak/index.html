@@ -91,6 +91,12 @@
     .sf-empty b { display: block; font-size: 18px; margin-bottom: 4px; }
     .an-foot { text-align: center; color: var(--faint); font-size: 12.5px; margin: 18px 8px 0; }
     .an-skel { height: 140px; border-radius: var(--r-lg); background: var(--card); opacity: .6; margin-bottom: 12px; }
+    /* Loading (owner 1 Jan 2027): a spinner and words, so parents know the link works while it loads */
+    .an-load { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 34px 16px 26px; text-align: center; }
+    .an-load i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line, rgba(127,127,127,.25)); border-top-color: var(--yellow, #f5c84e); animation: an-spin .8s linear infinite; }
+    .an-load b { font-size: 16px; } .an-load span { color: var(--muted); font-size: 14px; }
+    @keyframes an-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .an-load i { animation-duration: 2.4s; } }
   </style>
 </head>
 <body>
@@ -100,7 +106,7 @@
       <span class="sf-vanchip">🚌 Van anak</span>
     </div>
   </header>
-  <main class="sf-main no-tabs" data-main aria-live="polite"><div class="an-skel"></div><div class="an-skel"></div></main>
+  <main class="sf-main no-tabs" data-main aria-live="polite"><div class="an-load card"><i aria-hidden="true"></i><b>Sedang memuatkan maklumat van anak…</b><span data-loadmsg>Sila tunggu beberapa saat.</span></div><div class="an-skel"></div></main>
   <script>
   (function () {
     var ADMIN = '60123539977', KEY = 'salut-anak';
@@ -233,6 +239,8 @@
         balik: { van: 'BGL 6186', time: '1:00 pm', place: 'Rumah', driver: { name: 'Roslan', phone: ADMIN } }, special: 'Selasa & Rabu pergi 11:00 pagi' }] });
     if (!/^CUS-[\w-]{1,20}\.\d{1,4}\.[\w-]{22}$/.test(k)) return bad('Pautan ini tidak lengkap.');
     try { localStorage.setItem(KEY + '-k', k); var old = JSON.parse(localStorage.getItem(KEY + '-d') || 'null'); if (old && old.k === k) draw(old.d); } catch (e) {}
+    // Still loading after a few seconds: say so, so the parent does not think the link is broken.
+    setTimeout(function () { var m = main.querySelector('[data-loadmsg]'); if (m) m.textContent = 'Masih memuatkan, sila tunggu sebentar lagi…'; }, 5000);
     fetch('/api/anak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: k }) })
       .then(function (r) { return r.json(); })
       .then(function (d) {
