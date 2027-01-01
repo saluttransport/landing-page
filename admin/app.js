@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.7.4';
+  var VERSION = '2.7.6';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed', fams: 'salutAdmin.fams' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -567,7 +567,14 @@
         (act ? '<span class="ad-edit">Ubah</span>' : '') + '</' + (act ? 'button' : 'div') + '>'; };
     var h = '<div class="sf-profile card"><div class="sf-av ad-face" data-stuphoto="' + esc(s.id) + '" style="background-color:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div><b style="font-size:17px">' + esc(s.name) + '</b><div class="sf-small" style="white-space:normal">' +
       esc(many ? [s.kelas, recs.length + ' sesi'].filter(Boolean).join(' · ') : [s.kelas, s.school, s.session].filter(Boolean).join(' · ')) + '</div>' + (many ? '' : '<div style="margin-top:6px">' + stuPill(s) + '</div>') + '</div></div>';
-    var info = infoRow('Alamat rumah', s.address, mapLink(s.address)) +
+    // Perjalanan (owner 1 Jan 2027): trip type and pickup/drop under the address, one line per session for two-session pupils.
+    var tripOf = function (r) {
+      var ty = String(r.trip || '').toLowerCase().replace(/^\w/, function (c) { return c.toUpperCase(); });
+      return [ty, [r.from ? 'Pergi: ' + r.from : '', r.to ? 'Balik: ' + r.to : ''].filter(Boolean).join('\n')].filter(Boolean).join('\n');
+    };
+    var trips = many ? recs.map(function (r) { var x = tripOf(r); return x ? [r.session ? 'Sesi ' + String(r.session).toLowerCase() : '', r.school].filter(Boolean).join(' · ') + '\n' + x : ''; }).filter(Boolean).join('\n\n') : tripOf(s);
+    var tripRow = trips ? '<div class="sf-item tall"><span class="k"><span class="sf-small">Perjalanan' + (many ? ' (' + recs.length + ' sesi)' : '') + '</span><span class="sf-name" style="white-space:pre-line">' + esc(trips) + '</span></span></div>' : '';
+    var info = infoRow('Alamat rumah', s.address, mapLink(s.address)) + tripRow +
       infoRow('Kawasan', s.area) + infoRow('Catatan ibu bapa', s.notes) + (s.status === 'Pending' ? infoRow('Tarikh mula diminta', s.reqStart ? niceDay(s.reqStart) : '') : '');
     h += '<button class="sf-textbtn ad-reject" data-photodel="' + esc(s.id) + '" hidden style="margin:2px 0 0">Padam gambar profil</button>';
     if (info) h += '<div class="sf-section">Maklumat pelajar</div><div class="sf-group card">' + info + '</div>';
@@ -581,7 +588,7 @@
       } else {
         h += '<div class="sf-section">' + (title || 'Yuran, van dan status') + '</div><div class="sf-group card">' + line(r, 'Yuran sebulan', money(r.fee), can && 'fee') +
           line(r, 'Pergi' + (r.from ? ' (' + r.from + ')' : ''), legWords(r.vp, r.mp), can && 'van') + line(r, 'Balik' + (r.to ? ' (' + r.to + ')' : ''), legWords(r.vb, r.mb), can && 'van') +
-          line(r, 'Status', { Active: 'Active', Stop: 'Berhenti' }[r.status] || r.status, can && 'status') + (r.start ? line(r, 'Tarikh mula', niceDay(r.start)) : '') +
+          line(r, 'Status', { Active: 'Active', Stop: 'Berhenti' }[r.status] || r.status, can && 'status') + line(r, 'Tarikh mula', r.start ? niceDay(r.start) : '-', can && 'start') +
           (r.special ? line(r, 'Jadual khas', r.special + (r.specialBad ? ' (ada bahagian yang tak dapat dibaca: semak format)' : '')) : '') + line(r, 'ID pelajar', r.id) + '</div>' +
           (can ? '' : '<div class="sf-muted" style="margin:10px 4px">Pelajar dengan status ini diubah dalam sheet.</div>');
       }
@@ -657,6 +664,14 @@
     var s = stuOf(id); if (!s) return; var f = Object.assign({}, s, keep || {}), next = monthName(state.stus.next);
     if (kind === 'status') return review(kind, s, { status: s.status === 'Active' ? 'Stop' : 'Active' });
     if (kind === 'reject') return review(kind, s, {});
+    // Tarikh mula (owner 1 Jan 2027)
+    if (kind === 'start') return sheet('Tukar tarikh mula', '<div class="sf-muted" style="margin:0 0 4px">' + esc(s.name) + '</div><div class="sf-field"><label for="eStart">Tarikh mula</label><input class="sf-input" id="eStart" type="date" min="2026-01-01" max="2029-12-31" value="' + esc(f.start || defaultStart()) + '"></div><div class="sf-error" data-eerr hidden></div>',
+      [['Batal', closeSheet, 'sec'], ['Semak', function () {
+        var v = val('eStart'), e = document.querySelector('[data-eerr]'), bad = function (m) { e.textContent = m; e.hidden = false; };
+        if (!/^20\d\d-\d\d-\d\d$/.test(v)) return bad('Pilih tarikh mula.');
+        if (v === s.start) return bad('Tarikh mula masih sama.');
+        review(kind, s, { start: v });
+      }, 'main']]);
     var body = (kind === 'van' ? '' : feeField(f)) + (kind === 'fee' ? '' : vanFields(f)) +
       (kind === 'approve' ? '<div class="sf-field"><label for="eStart">Tarikh mula</label><input class="sf-input" id="eStart" type="date" min="2027-01-01" max="2027-12-31" value="' + esc(f.start || defaultStart()) + '"></div>' : '');
     sheet({ fee: 'Tukar yuran', van: 'Tukar van dan masa', approve: 'Luluskan pendaftaran' }[kind], '<div class="sf-muted" style="margin:0 0 4px">' + esc(s.name) + (kind === 'fee' ? ' · bermula bil ' + next : '') + '</div>' + body + '<div class="sf-error" data-eerr hidden></div>', [['Batal', closeSheet, 'sec'], ['Semak', function () {
@@ -676,6 +691,7 @@
     if (set.mp !== undefined) { add('Pergi', legWords(s.vp, s.mp), legWords(set.vp, set.mp)); add('Balik', legWords(s.vb, s.mb), legWords(set.vb, set.mb)); }
     if (kind === 'status') add('Status', s.status === 'Active' ? 'Active' : 'Berhenti', set.status === 'Active' ? 'Active' : 'Berhenti');
     if (kind === 'approve') { add('Tarikh mula', '-', niceDay(set.start)); add('Status', 'Menunggu', 'Active'); }
+    if (kind === 'start') add('Tarikh mula', s.start ? niceDay(s.start) : '-', niceDay(set.start));
     if (kind === 'reject') add('Status', 'Menunggu', 'Ditolak');
     var sm = set.start ? set.start.slice(0, 7) : '', first = sm > next ? sm : next, say = {
       fee: 'Bermula bil ' + monthName(next) + '. Bil yang dah keluar tak berubah.',
@@ -683,6 +699,7 @@
       status: set.status === 'Stop' ? 'Tiada bil baru mulai ' + monthName(next) + ', dan nama dia keluar daripada senarai pemandu. Bil lama kekal. Kalau semua anak keluarga ini berhenti, peringatan untuk bil lama pun berhenti.'
         : 'Dia masuk semula dalam senarai pemandu dan bil, mulai ' + monthName(next) + '.',
       approve: 'Bil pertama: ' + monthName(first) + '.' + (sm && sm < next ? ' Bil ' + monthName(sm) + ' dah keluar tanpa dia. Kalau nak bil bulan itu juga, buat dalam sheet.' : ''),
+      start: 'Bil yang dah keluar tak berubah. Kalau tarikh mula baru lepas bulan bil yang dah keluar, betulkan atau batalkan bil tu di halaman keluarga.',
       reject: 'Dia tak akan dibil dan tak masuk senarai pemandu.' + (/^Dibayar$/i.test(s.regFee) ? ' Yuran pendaftaran RM10 dah dibayar, jadi fikirkan bayaran balik.' : '')
     }[kind];
     var warn = set.fee !== undefined && s.fee && (set.fee > s.fee * 2 || set.fee < s.fee / 2) ? 'Yuran berubah lebih dua kali ganda. Pastikan nombor betul.'
@@ -692,7 +709,7 @@
       return '<div class="sf-item tall"><span class="k"><span class="sf-small">' + r[0] + '</span>' + (r[1] === '-' ? '' : '<span class="ad-was">' + esc(r[1]) + '</span>') + '<span class="sf-name" style="white-space:normal">' + esc(r[2]) + '</span></span></div>'; }).join('') + '</div>' +
       (warn ? '<div class="sf-alert" style="margin-top:10px">' + I.warn + '<span>' + warn + '</span></div>' : '') +
       '<div class="sf-muted" style="margin:10px 2px 0">' + esc(say) + ' Parent tak dimaklumkan secara automatik.</div><div class="sf-error" data-eerr hidden></div>',
-      [['Kembali', function () { if (kind === 'status' || kind === 'reject') closeSheet(); else editSheet(kind, s.id, set); }, 'sec'], [yes, function () { save(kind, s, set, yes); }, kind === 'reject' || set.status === 'Stop' ? 'danger' : 'main']]);
+      [['Kembali', function () { if (kind === 'status' || kind === 'reject') closeSheet(); else editSheet(kind, s.id, kind === 'start' ? { start: set.start } : set); }, 'sec'], [yes, function () { save(kind, s, set, yes); }, kind === 'reject' || set.status === 'Stop' ? 'danger' : 'main']]);
   }
   function save(kind, s, set, yes) {
     var btns = document.querySelectorAll('[data-sheet] [data-b]'), err = document.querySelector('[data-eerr]');
