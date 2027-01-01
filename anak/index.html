@@ -91,12 +91,15 @@
     .sf-empty b { display: block; font-size: 18px; margin-bottom: 4px; }
     .an-foot { text-align: center; color: var(--faint); font-size: 12.5px; margin: 18px 8px 0; }
     .an-skel { height: 140px; border-radius: var(--r-lg); background: var(--card); opacity: .6; margin-bottom: 12px; }
-    /* Loading (owner 1 Jan 2027): a spinner and words, so parents know the link works while it loads */
-    .an-load { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 34px 16px 26px; text-align: center; }
-    .an-load i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line, rgba(127,127,127,.25)); border-top-color: var(--yellow, #f5c84e); animation: an-spin .8s linear infinite; }
-    .an-load b { font-size: 16px; } .an-load span { color: var(--muted); font-size: 14px; }
+    /* Loading (owner 1 Jan 2027): the same ring as the Salut app, centred on the screen, text under it */
+    .an-load { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 58vh; text-align: center; padding: 0 16px; }
+    .an-load-box { display: grid; justify-items: center; gap: 14px; padding: 22px 26px; border-radius: 18px; background: var(--card, #fff); box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+    .an-load svg { width: 48px; height: 48px; animation: an-spin .9s linear infinite; }
+    .an-load-bg { fill: none; stroke: var(--line, rgba(127,127,127,.25)); stroke-width: 4; }
+    .an-load-arc { fill: none; stroke: var(--yellow, #f5c84e); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 125.7; stroke-dashoffset: 88; }
+    .an-load b { font-weight: 600; font-size: 15px; } .an-load span { color: var(--muted); font-size: 14px; margin-top: -8px; }
     @keyframes an-spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .an-load i { animation-duration: 2.4s; } }
+    @media (prefers-reduced-motion: reduce) { .an-load svg { animation-duration: 2.4s; } }
   </style>
 </head>
 <body>
@@ -106,7 +109,7 @@
       <span class="sf-vanchip">🚌 Van anak</span>
     </div>
   </header>
-  <main class="sf-main no-tabs" data-main aria-live="polite"><div class="an-load card"><i aria-hidden="true"></i><b>Sedang memuatkan maklumat van anak…</b><span data-loadmsg>Sila tunggu beberapa saat.</span></div><div class="an-skel"></div></main>
+  <main class="sf-main no-tabs" data-main aria-live="polite"><div class="an-load" role="status"><div class="an-load-box"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="an-load-bg" cx="24" cy="24" r="20"/><circle class="an-load-arc" cx="24" cy="24" r="20"/></svg><b>Sedang memuatkan…</b><span data-loadmsg>Sila tunggu sebentar.</span></div></div></main>
   <script>
   (function () {
     var ADMIN = '60123539977', KEY = 'salut-anak';
