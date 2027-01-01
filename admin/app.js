@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.7.4';
+  var VERSION = '2.7.5';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed', fams: 'salutAdmin.fams' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -567,7 +567,14 @@
         (act ? '<span class="ad-edit">Ubah</span>' : '') + '</' + (act ? 'button' : 'div') + '>'; };
     var h = '<div class="sf-profile card"><div class="sf-av ad-face" data-stuphoto="' + esc(s.id) + '" style="background-color:' + avColor(s.id) + '">' + esc(initials(s.name)) + '</div><div><b style="font-size:17px">' + esc(s.name) + '</b><div class="sf-small" style="white-space:normal">' +
       esc(many ? [s.kelas, recs.length + ' sesi'].filter(Boolean).join(' · ') : [s.kelas, s.school, s.session].filter(Boolean).join(' · ')) + '</div>' + (many ? '' : '<div style="margin-top:6px">' + stuPill(s) + '</div>') + '</div></div>';
-    var info = infoRow('Alamat rumah', s.address, mapLink(s.address)) +
+    // Perjalanan (owner 1 Jan 2027): trip type and pickup/drop under the address, one line per session for two-session pupils.
+    var tripOf = function (r) {
+      var ty = String(r.trip || '').toLowerCase().replace(/^\w/, function (c) { return c.toUpperCase(); });
+      return [ty, [r.from ? 'Pergi: ' + r.from : '', r.to ? 'Balik: ' + r.to : ''].filter(Boolean).join('\n')].filter(Boolean).join('\n');
+    };
+    var trips = many ? recs.map(function (r) { var x = tripOf(r); return x ? [r.session ? 'Sesi ' + String(r.session).toLowerCase() : '', r.school].filter(Boolean).join(' · ') + '\n' + x : ''; }).filter(Boolean).join('\n\n') : tripOf(s);
+    var tripRow = trips ? '<div class="sf-item tall"><span class="k"><span class="sf-small">Perjalanan' + (many ? ' (' + recs.length + ' sesi)' : '') + '</span><span class="sf-name" style="white-space:pre-line">' + esc(trips) + '</span></span></div>' : '';
+    var info = infoRow('Alamat rumah', s.address, mapLink(s.address)) + tripRow +
       infoRow('Kawasan', s.area) + infoRow('Catatan ibu bapa', s.notes) + (s.status === 'Pending' ? infoRow('Tarikh mula diminta', s.reqStart ? niceDay(s.reqStart) : '') : '');
     h += '<button class="sf-textbtn ad-reject" data-photodel="' + esc(s.id) + '" hidden style="margin:2px 0 0">Padam gambar profil</button>';
     if (info) h += '<div class="sf-section">Maklumat pelajar</div><div class="sf-group card">' + info + '</div>';
