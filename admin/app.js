@@ -6,7 +6,7 @@
   'use strict';
   // U = set when this file runs inside the one app Salut Transport (/app/shell.js, owner 21 Dec 2026); null on /admin/.
   var U = window.SALUT_APP || null, NAME = U ? U.name : 'Salut Admin';
-  var VERSION = '2.7.6';
+  var VERSION = '2.8.0';
   var KEY = { token: 'salutAdmin.token', me: 'salutAdmin.me', sum: 'salutAdmin.sum', lock: U ? U.lockKey : 'salutAdmin.lockId', set: 'salutAdmin.set', paid: 'salutAdmin.paidSeen', st: 'salutAdmin.status', msgs: 'salutAdmin.msgs', stus: 'salutAdmin.stus', at: 'salutAdmin.at', feed: 'salutAdmin.feed', fams: 'salutAdmin.fams' };
   var DEMO = U ? U.demo : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^deploy-preview-\d+--saluttransport\.netlify\.app$/.test(location.hostname)) && /[?&]demo\b/.test(location.search);
   var app = document.getElementById('app'), top = document.querySelector('[data-top]'), bar = document.querySelector('[data-tabbar]'), toastEl = document.querySelector('[data-toast]');
@@ -582,11 +582,10 @@
       var can = r.status === 'Active' || r.status === 'Stop', title = many ? esc([r.session ? 'Sesi ' + String(r.session).toLowerCase() : '', r.school].filter(Boolean).join(' · ')) + ' ' + stuPill(r) : '';
       if (r.status === 'Pending') {
         h += (r.dup ? '<div class="sf-alert" style="margin:10px 0">' + I.warn + '<span>' + esc(r.dup) + '</span></div>' : '') +
-          '<div class="sf-section">' + (title || 'Pendaftaran baru') + '</div><div class="sf-group card">' + line(r, 'Tarikh daftar', when(r.at)) + line(r, 'Yuran pendaftaran RM10', r.regFee || 'Tiada bil') + line(r, 'Perjalanan', r.trip || '-') +
-          (r.from ? line(r, 'Pergi', r.from) : '') + (r.to ? line(r, 'Balik', r.to) : '') + '</div>' +
+          '<div class="sf-section">' + (title || 'Pendaftaran baru') + '</div><div class="sf-group card">' + line(r, 'Tarikh daftar', when(r.at)) + line(r, 'Yuran pendaftaran RM10', r.regFee || 'Tiada bil') + line(r, 'Sekolah dan perjalanan', infoWords(r), 'info') + '</div>' +
           '<button class="sf-btn press" data-edit="approve" data-sid="' + esc(r.id) + '" style="margin-top:14px">Luluskan</button><button class="sf-textbtn ad-reject" data-edit="reject" data-sid="' + esc(r.id) + '">Tolak pendaftaran</button>';
       } else {
-        h += '<div class="sf-section">' + (title || 'Yuran, van dan status') + '</div><div class="sf-group card">' + line(r, 'Yuran sebulan', money(r.fee), can && 'fee') +
+        h += '<div class="sf-section">' + (title || 'Yuran, van dan status') + '</div><div class="sf-group card">' + line(r, 'Sekolah dan perjalanan', infoWords(r), can && 'info') + line(r, 'Yuran sebulan', money(r.fee), can && 'fee') +
           line(r, 'Pergi' + (r.from ? ' (' + r.from + ')' : ''), legWords(r.vp, r.mp), can && 'van') + line(r, 'Balik' + (r.to ? ' (' + r.to + ')' : ''), legWords(r.vb, r.mb), can && 'van') +
           line(r, 'Status', { Active: 'Active', Stop: 'Berhenti' }[r.status] || r.status, can && 'status') + line(r, 'Tarikh mula', r.start ? niceDay(r.start) : '-', can && 'start') +
           (r.special ? line(r, 'Jadual khas', r.special + (r.specialBad ? ' (ada bahagian yang tak dapat dibaca: semak format)' : '')) : '') + line(r, 'ID pelajar', r.id) + '</div>' +
@@ -660,8 +659,35 @@
     var t = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }, d = t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate());
     return d < '2027-01-04' ? '2027-01-04' : d;
   }
+  // Sekolah dan perjalanan (owner 2 Jan 2027): school, class, session, trip type and pickup / drop points.
+  function infoWords(r) { return [r.school, [r.kelas, r.session].filter(Boolean).join(' · '), String(r.trip || '').toLowerCase().replace(/^\w/, function (c) { return c.toUpperCase(); }),
+    r.from ? 'Pergi: ' + r.from : '', r.to ? 'Balik: ' + r.to : ''].filter(Boolean).join(' · '); }
+  function infoSheet(s, keep) {
+    var o = state.stus, f = keep || {}, split = function (v) { var p = String(v || '').split(/\s*(?:→|->)\s*/); return [p[0] || '', p[1] || '']; };
+    var fp = split(s.from), bp = split(s.to), val = function (k, d) { return f[k] !== undefined ? f[k] : d; };
+    var sel = function (id, label, list, cur) { list = (list || []).slice(); if (cur && list.indexOf(cur) < 0) list.unshift(cur);
+      return '<div class="sf-field"><label for="' + id + '">' + label + '</label><select class="sf-input" id="' + id + '"><option value="">Pilih</option>' +
+        list.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>'; };
+    var kelasList = ['Darjah 1', 'Darjah 2', 'Darjah 3', 'Darjah 4', 'Darjah 5', 'Darjah 6', 'Tingkatan 1', 'Tingkatan 2', 'Tingkatan 3', 'Tingkatan 4', 'Tingkatan 5', '4 tahun', '5 tahun', '6 tahun'];
+    var body = sel('iSch', 'Sekolah', o.schools, val('school', s.school)) + '<div class="ad-two">' + sel('iKel', 'Kelas', kelasList, val('kelas', s.kelas)) + sel('iSes', 'Sesi', o.sessions, val('session', s.session)) + '</div>' +
+      sel('iTrip', 'Perjalanan', o.trips, val('trip', String(s.trip || '').toUpperCase())) +
+      '<div data-ipg><div class="sf-small" style="margin:6px 2px">Pergi</div><div class="ad-two">' + sel('iFa', 'Dari', o.points, val('fa', fp[0])) + sel('iFb', 'Ke', o.points, val('fb', fp[1])) + '</div></div>' +
+      '<div data-ibl><div class="sf-small" style="margin:6px 2px">Balik</div><div class="ad-two">' + sel('iBa', 'Dari', o.points, val('ba', bp[0])) + sel('iBb', 'Ke', o.points, val('bb', bp[1])) + '</div></div>';
+    var g = function (id) { return document.getElementById(id).value; };
+    sheet('Sekolah dan perjalanan', '<div class="sf-muted" style="margin:0 0 4px">' + esc(s.name) + '</div>' + body + '<div class="sf-error" data-eerr hidden></div>', [['Batal', closeSheet, 'sec'], ['Semak', function () {
+      var set = { school: g('iSch'), kelas: g('iKel'), session: g('iSes'), trip: g('iTrip'), fa: g('iFa'), fb: g('iFb'), ba: g('iBa'), bb: g('iBb') };
+      var e = document.querySelector('[data-eerr]'), bad = function (m) { e.textContent = m; e.hidden = false; };
+      if (!set.school || !set.kelas || !set.session || !set.trip) return bad('Pilih sekolah, kelas, sesi dan perjalanan.');
+      if (/PERGI/.test(set.trip) && (!set.fa || !set.fb || set.fa === set.fb)) return bad('Pilih tempat ambil dan hantar untuk Pergi.');
+      if (/BALIK/.test(set.trip) && (!set.ba || !set.bb || set.ba === set.bb)) return bad('Pilih tempat ambil dan hantar untuk Balik.');
+      review('info', s, set);
+    }, 'main']]);
+    var trip = document.getElementById('iTrip'), show = function () { var v = trip.value; document.querySelector('[data-ipg]').hidden = !/PERGI/.test(v); document.querySelector('[data-ibl]').hidden = !/BALIK/.test(v); };
+    trip.onchange = show; show();
+  }
   function editSheet(kind, id, keep) {
     var s = stuOf(id); if (!s) return; var f = Object.assign({}, s, keep || {}), next = monthName(state.stus.next);
+    if (kind === 'info') return infoSheet(s, keep);
     if (kind === 'status') return review(kind, s, { status: s.status === 'Active' ? 'Stop' : 'Active' });
     if (kind === 'reject') return review(kind, s, {});
     // Tarikh mula (owner 1 Jan 2027)
@@ -693,6 +719,11 @@
     if (kind === 'approve') { add('Tarikh mula', '-', niceDay(set.start)); add('Status', 'Menunggu', 'Active'); }
     if (kind === 'start') add('Tarikh mula', s.start ? niceDay(s.start) : '-', niceDay(set.start));
     if (kind === 'reject') add('Status', 'Menunggu', 'Ditolak');
+    if (kind === 'info') {
+      var pg = /PERGI/.test(set.trip) ? set.fa + ' → ' + set.fb : '', bl = /BALIK/.test(set.trip) ? set.ba + ' → ' + set.bb : '';
+      add('Sekolah', s.school || '-', set.school); add('Kelas', s.kelas || '-', set.kelas); add('Sesi', s.session || '-', set.session);
+      add('Perjalanan', String(s.trip || '-').toUpperCase(), set.trip); add('Pergi', s.from || '-', pg || '-'); add('Balik', s.to || '-', bl || '-');
+    }
     var sm = set.start ? set.start.slice(0, 7) : '', first = sm > next ? sm : next, say = {
       fee: 'Bermula bil ' + monthName(next) + '. Bil yang dah keluar tak berubah.',
       van: 'Senarai pemandu bertukar terus. Yuran tak berubah.',
@@ -700,6 +731,7 @@
         : 'Dia masuk semula dalam senarai pemandu dan bil, mulai ' + monthName(next) + '.',
       approve: 'Bil pertama: ' + monthName(first) + '.' + (sm && sm < next ? ' Bil ' + monthName(sm) + ' dah keluar tanpa dia. Kalau nak bil bulan itu juga, buat dalam sheet.' : ''),
       start: 'Bil yang dah keluar tak berubah. Kalau tarikh mula baru lepas bulan bil yang dah keluar, betulkan atau batalkan bil tu di halaman keluarga.',
+      info: 'Yuran, bil, van dan masa tak berubah (ubah van di baris van kalau perlu). Senarai laluan ikut maklumat baru bila dikemas kini.',
       reject: 'Dia tak akan dibil dan tak masuk senarai pemandu.' + (/^Dibayar$/i.test(s.regFee) ? ' Yuran pendaftaran RM10 dah dibayar, jadi fikirkan bayaran balik.' : '')
     }[kind];
     var warn = set.fee !== undefined && s.fee && (set.fee > s.fee * 2 || set.fee < s.fee / 2) ? 'Yuran berubah lebih dua kali ganda. Pastikan nombor betul.'
@@ -709,7 +741,7 @@
       return '<div class="sf-item tall"><span class="k"><span class="sf-small">' + r[0] + '</span>' + (r[1] === '-' ? '' : '<span class="ad-was">' + esc(r[1]) + '</span>') + '<span class="sf-name" style="white-space:normal">' + esc(r[2]) + '</span></span></div>'; }).join('') + '</div>' +
       (warn ? '<div class="sf-alert" style="margin-top:10px">' + I.warn + '<span>' + warn + '</span></div>' : '') +
       '<div class="sf-muted" style="margin:10px 2px 0">' + esc(say) + ' Parent tak dimaklumkan secara automatik.</div><div class="sf-error" data-eerr hidden></div>',
-      [['Kembali', function () { if (kind === 'status' || kind === 'reject') closeSheet(); else editSheet(kind, s.id, kind === 'start' ? { start: set.start } : set); }, 'sec'], [yes, function () { save(kind, s, set, yes); }, kind === 'reject' || set.status === 'Stop' ? 'danger' : 'main']]);
+      [['Kembali', function () { if (kind === 'status' || kind === 'reject') closeSheet(); else if (kind === 'info') infoSheet(s, set); else editSheet(kind, s.id, kind === 'start' ? { start: set.start } : set); }, 'sec'], [yes, function () { save(kind, s, set, yes); }, kind === 'reject' || set.status === 'Stop' ? 'danger' : 'main']]);
   }
   function save(kind, s, set, yes) {
     var btns = document.querySelectorAll('[data-sheet] [data-b]'), err = document.querySelector('[data-eerr]');
@@ -1106,10 +1138,13 @@
           { id: 'STU-92', name: 'Laila Binti Contoh Lama', kelas: 'Darjah 5', school: 'SRA Wardah Addin', session: 'Petang', trip: 'PERGI DAN BALIK', from: 'Sekolah → SRA', to: 'SRA → Rumah', parent: 'Nora Binti Contoh', phone: '60100000010', at: '2026-11-01T10:00', regFee: '', dup: '', status: 'Stop', fee: 60, vp: 'WAU', mp: '1:00 pm', vb: 'WAU', mb: '6:00 pm', start: '2027-01-04', sig: 'x' },
           { id: 'STU-91', name: 'Laila Binti Contoh Lama', kelas: 'Darjah 5', school: 'SK Jalan 3', session: 'Pagi', trip: 'BALIK SAHAJA', from: '', to: 'Sekolah → Rumah', parent: 'Nora Binti Contoh', phone: '60100000010', at: '2026-11-01T10:00', regFee: '', dup: '', status: 'Stop', fee: 90, vp: '', mp: '', vb: 'WKB 2924', mb: '1:30 pm', start: '2027-01-04', sig: 'x' }]);
       S.forEach(function (x, i) { if (x.address === undefined) { x.address = 'No ' + (i + 3) + ', Jalan 3/6K, Seksyen 3, 43650 Bandar Baru Bangi'; x.area = 'Seksyen 3'; x.email = 'contoh@example.com'; x.notes = i === 0 ? 'Anak alah kacang.' : ''; x.reqStart = '2027-01-04'; } });
-      if (action === 'adm_students') res = { ok: true, students: S, vans: ['WA 2438 U', 'BGL 6186', 'WKB 2924', 'MCN 8413'], pergi: ['6:30 am', '7:00 am', '11:30 am', '12:00 pm'], balik: ['1:00 pm', '1:30 pm', '6:00 pm', '6:40 pm'], next: '2027-03' };
+      if (action === 'adm_students') res = { ok: true, students: S, vans: ['WA 2438 U', 'BGL 6186', 'WKB 2924', 'MCN 8413'], pergi: ['6:30 am', '7:00 am', '11:30 am', '12:00 pm'], balik: ['1:00 pm', '1:30 pm', '6:00 pm', '6:40 pm'], next: '2027-03',
+        schools: ['SK Jalan 3', 'SK Jalan 4', 'SMK Jalan 4', 'Sri Ummah Bangi Perdana'], sessions: ['Pagi', 'Petang'], trips: ['PERGI SAHAJA', 'BALIK SAHAJA', 'PERGI DAN BALIK'],
+        points: ['Rumah', 'SK Jalan 3', 'SK Jalan 4', 'SMK Jalan 4', 'Sri Ummah Bangi Perdana', 'Transit Bangi Perdana', 'Transit Abd Rahman Auf'] };
       else {
         var one = S.filter(function (x) { return x.id === data.id; })[0], v = data.set;
-        if (data.sig !== one.sig) res = { ok: false, error: 'CHANGED' };
+        if (data.kind === 'info') { Object.assign(one, { school: v.school, kelas: v.kelas, session: v.session, trip: v.trip, from: /PERGI/.test(v.trip) ? v.fa + ' → ' + v.fb : '', to: /BALIK/.test(v.trip) ? v.ba + ' → ' + v.bb : '' }); res = { ok: true, id: one.id, now: one }; }
+        else if (data.sig !== one.sig) res = { ok: false, error: 'CHANGED' };
         else { ['fee', 'vp', 'mp', 'vb', 'mb', 'start'].forEach(function (k) { if (v[k] !== undefined) one[k] = v[k]; }); one.status = data.kind === 'approve' ? 'Active' : data.kind === 'reject' ? 'Rejected' : v.status || one.status; one.sig += 'x'; res = { ok: true, id: one.id, now: one }; }
       }
     }
