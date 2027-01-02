@@ -171,22 +171,32 @@
     }
     // ---------- child photo ----------
     function shrink(file) {   // square, 320 px, JPEG under 44,000 characters, done on the phone before sending
+      // 2 Jan 2027: some phones could not read the photo ("Gambar tak dapat dibaca"). Try the normal image decoder first,
+      // then createImageBitmap; a HEIC photo that neither can open gets its own message.
+      function draw(src, w, h, ok, no) {
+        var s = Math.min(w, h), c = document.createElement('canvas'); c.width = c.height = 320;
+        c.getContext('2d').drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 320, 320);
+        var q = .82, out = c.toDataURL('image/jpeg', q); while (out.length > 44000 && q > .35) { q -= .08; out = c.toDataURL('image/jpeg', q); }
+        out.indexOf('data:image/jpeg') !== 0 || out.length < 2000 ? no(new Error('read')) : out.length > 44000 ? no(new Error('big')) : ok(out);
+      }
+      var heic = /heic|heif/i.test((file.type || '') + ' ' + (file.name || ''));
       return new Promise(function (ok, no) {
-        var url = URL.createObjectURL(file), im = new Image();
-        im.onload = function () {
-          var s = Math.min(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 320;
-          c.getContext('2d').drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, 320, 320); URL.revokeObjectURL(url);
-          var q = .82, out = c.toDataURL('image/jpeg', q); while (out.length > 44000 && q > .35) { q -= .08; out = c.toDataURL('image/jpeg', q); }
-          out.length > 44000 ? no(new Error('big')) : ok(out);
+        var fail = function () {
+          if (window.createImageBitmap) createImageBitmap(file).then(function (bm) { draw(bm, bm.width, bm.height, ok, no); }, function () { no(new Error(heic ? 'heic' : 'read')); });
+          else no(new Error(heic ? 'heic' : 'read'));
         };
-        im.onerror = function () { URL.revokeObjectURL(url); no(new Error('read')); };
+        var url = URL.createObjectURL(file), im = new Image();
+        im.onload = function () { URL.revokeObjectURL(url); if (!im.naturalWidth) return fail(); try { draw(im, im.naturalWidth, im.naturalHeight, ok, no); } catch (e) { fail(); } };
+        im.onerror = function () { URL.revokeObjectURL(url); fail(); };
         im.src = url;
       });
     }
+    var PICK_ERR = { heic: 'Format gambar ini (HEIC) tak dapat dibuka di telefon ini. Cuba ambil gambar terus dengan kamera, atau screenshot gambar itu dan pilih screenshot tersebut.',
+      big: 'Gambar terlalu besar. Cuba gambar lain.', read: 'Gambar tak dapat dibuka. Cuba ambil gambar terus dengan kamera, atau screenshot gambar itu dan pilih screenshot tersebut.' };
     function sheet(html) { var el = document.createElement('div'); el.className = 'sf-sheet-wrap'; el.innerHTML = '<div class="sf-sheet" role="dialog" aria-modal="true"><div class="sf-grab"></div>' + html + '</div>';
       el.addEventListener('click', function (e) { if (e.target === el) el.remove(); }); document.body.appendChild(el); return el; }
     function send(body) { return fetch('/api/anak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'NETWORK' }; }); }
-    var FERR = { NO_CONSENT: 'Sila tandakan kebenaran dahulu.', BAD_PHOTO: 'Gambar tak dapat dibaca. Cuba gambar lain.', TOO_LARGE: 'Gambar terlalu besar. Cuba gambar lain.', NOT_YOUR_CHILD: 'Anak ini tiada dalam keluarga anda.', BAD_LINK: 'Pautan ini tidak sah atau sudah ditukar.', NETWORK: 'Tiada sambungan internet.' };
+    var FERR = { NO_CONSENT: 'Sila tandakan kebenaran dahulu.', BAD_PHOTO: 'Gambar tak dapat dihantar. Cuba ambil gambar terus dengan kamera.', TOO_LARGE: 'Gambar terlalu besar. Cuba gambar lain.', NOT_YOUR_CHILD: 'Anak ini tiada dalam keluarga anda.', BAD_LINK: 'Pautan ini tidak sah atau sudah ditukar.', NETWORK: 'Tiada sambungan internet.' };
     var IC_PLUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
     var IC_CAM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3.2l1.8-2.6h6l1.8 2.6H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>';
     var IC_CAM_BIG = IC_CAM.replace('width="16" height="16"', 'width="20" height="20"');
@@ -203,7 +213,7 @@
       var err = function (m) { var e = el.querySelector('[data-err]'); e.textContent = m; e.hidden = !m; };
       el.querySelector('[data-file]').onchange = function (e) {
         var f = e.target.files && e.target.files[0]; if (!f) return; err('');
-        shrink(f).then(function (u) { img = u; var pv = el.querySelector('[data-prev]'); pv.textContent = ''; pv.style.backgroundImage = 'url(' + u + ')'; }, function () { err('Gambar tak dapat dibaca. Cuba gambar lain.'); });
+        shrink(f).then(function (u) { img = u; var pv = el.querySelector('[data-prev]'); pv.textContent = ''; pv.style.backgroundImage = 'url(' + u + ')'; }, function (e) { err(PICK_ERR[e && e.message] || PICK_ERR.read); });
       };
       el.querySelector('[data-b0]').onclick = function () {
         if (!has) return el.remove();
